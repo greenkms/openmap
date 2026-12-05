@@ -5,7 +5,7 @@ local _, ns = ...
 
 ns.MapChangelog = {
 	{ version = "Unreleased", date = "", heads = { [1] = "New", }, items = {
-		"|cff6e2c0aTrack a quest when its icon is clicked|r: an option, off by default, in Options next to \"Quests from every zone\". With it on, a click on a quest's icon also tracks the quest if it isn't tracked, as the game's own quest icons do, so it's selected in the quest log. It's for addons that track only your zone's quests (Quest Pin): with them, most icons belong to a quest that isn't tracked, and a click only moved the map there. In a fight it waits till the fight is over. By Litrico.",
+		"|cff6e2c0aHighlight in quest log|r: an option, off by default, in the map's menu under \"Quests from every zone\" and in Options. With it on, a click on a quest's icon also tracks the quest if it isn't tracked, as the game's own quest icons do, so it's highlighted in the quest log. It's for addons that track only your zone's quests (Quest Pin): with them, most icons belong to a quest that isn't tracked, and a click only moved the map there. In a fight it waits till the fight is over. By Litrico.",
 	} },
 	{ version = "v0.8.17", date = "2026-12-05", heads = { [1] = "New", [2] = "Changed", [3] = "Improved", [4] = "Fixed", }, items = {
 		"|cff6e2c0aLock the map window|r: \"Lock the map window\", in the map's menu under \"The map\" and in Options, hides the windowed map's title bar and corner grips, so a stray drag no longer moves or sizes it (handy with an addon that places the map itself). The size slider still scales it. Off by default (#554). By DocCr0c.",
