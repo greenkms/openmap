@@ -445,6 +445,7 @@ L["Say when OpenMap has an update"] = "Сообщать об обновлени�
 L["Scales the whole windowed map. Drag either of its bottom corners to change its width and height, and its title bar to move it."] = "Масштаб всей карты в оконном режиме. Перетащите любой из нижних углов, чтобы изменить ширину и высоту, а заголовок — чтобы переместить карту."
 L["Search, find me, map pins, the quest log, report a problem, options, and what the map shows."] = "Поиск, «Где я», метки на карте, журнал заданий, сообщение о проблеме, настройки и то, что показывает карта."
 L["See the Loot tab for loot"] = "Добыча — на вкладке «Добыча»"
+L["Selects it in the quest log"] = "Выбирает его в журнале заданий"
 L["Send new pins to group"] = "Отправлять метки группе"
 L["Service icons show only in areas this character has explored."] = "Значки услуг показываются только в местах, которые этот персонаж исследовал."
 L["Share all"] = "Поделиться всеми"

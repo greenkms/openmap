@@ -445,6 +445,7 @@ L["Say when OpenMap has an update"] = "Avisar quando houver atualização do Ope
 L["Scales the whole windowed map. Drag either of its bottom corners to change its width and height, and its title bar to move it."] = "Ajusta a escala de todo o mapa em janela. Arraste qualquer um dos cantos inferiores para mudar a largura e a altura, e a barra de título para movê-lo."
 L["Search, find me, map pins, the quest log, report a problem, options, and what the map shows."] = "Busca, onde estou, marcadores de mapa, o Registro de Missões, relatar um problema, opções e o que o mapa mostra."
 L["See the Loot tab for loot"] = "Veja o saque na aba Saque"
+L["Selects it in the quest log"] = "Seleciona a missão no Registro de Missões"
 L["Send new pins to group"] = "Enviar marcadores ao grupo"
 L["Service icons show only in areas this character has explored."] = "Os ícones de serviços só aparecem em áreas que este personagem explorou."
 L["Share all"] = "Compartilhar todos"

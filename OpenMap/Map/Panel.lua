@@ -262,6 +262,7 @@ local function Rows()
 		-- (in the menu too, not only in Options: it's where a player looked for it first, #646)
 		rows[#rows + 1] = optRow(L["Track a quest when its icon is clicked"], "trackOnClick",
 			{ atlas = "Quest-In-Progress-Icon-yellow", texture = "Interface\\GossipFrame\\IncompleteQuestIcon" })
+		rows[#rows].note = L["Selects it in the quest log"]   -- (a second line: what it's for)
 	end
 	-- Questie's quest icons: its own "Enable Map Icons" setting, switched as its options do
 	if questie then
