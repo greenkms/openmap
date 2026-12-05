@@ -229,7 +229,7 @@ end
 --   a quest ID OpenMap's code set, which Share passed to a protected call (#426).
 -- SUPER_TRACKING_CHANGED isn't synchronous: Blizzard's code answers it as its own. A quest that isn't tracked
 -- is left so (Blizzard's own icons track before they super-track): it's tracked from the quest log.
--- Unless "Highlight in quest log" is on (trackOnClick, off by default: #645): with an addon that
+-- Unless "Highlight quest in log on click" is on (trackOnClick, off by default: #645): with an addon that
 -- tracks only the zone's quests, most icons are an untracked quest's, and their click did nothing but glide.
 -- The first point above is why it's an option: it brings that AddQuestWatch call back for those who ask for it.
 local ZOOM_TO = 6

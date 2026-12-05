@@ -4,7 +4,7 @@
 
 ### New
 
-- **Highlight in quest log**: an option, off by default, in the map's menu under "Quests from every zone" and
+- **Highlight quest in log on click**: an option, off by default, in the map's menu under "Quests from every zone" and
   in Options. With it on, a click on a quest's icon also tracks the quest if it isn't tracked, as the game's own
   quest icons do, so it's highlighted in the quest log. It's for addons that track only your zone's quests (Quest
   Pin): with them, most icons belong to a quest that isn't tracked, and a click only moved the map there. In a

@@ -260,10 +260,9 @@ local function Rows()
 	if mod.defaults.allQuests ~= nil then        -- (Quests.lua: WoW Forever's toc loads it, retail's doesn't)
 		rows[#rows + 1] = optRow(L["Quests from every zone"], "allQuests", { atlas = "UI-QuestPoi-QuestNumber", texture = "Interface\\GossipFrame\\ActiveQuestIcon" })
 		-- (in the menu too, not only in Options: it's where a player looked for it first, #646)
-		rows[#rows + 1] = optRow(L["Highlight in quest log"], "trackOnClick",
+		rows[#rows + 1] = optRow(L["Highlight quest in log on click"], "trackOnClick",
 			{ atlas = "UI-QuestPoi-QuestNumber", texture = "Interface\\GossipFrame\\ActiveQuestIcon",   -- (a quest's icon as the map has it)
 				over = { atlas = "Quest-In-Progress-Icon-yellow", texture = "Interface\\GossipFrame\\IncompleteQuestIcon" } })
-		rows[#rows].note = L["Also tracks the quest"]   -- (a second line: what it's for)
 	end
 	-- Questie's quest icons: its own "Enable Map Icons" setting, switched as its options do
 	if questie then

@@ -485,7 +485,7 @@ class Quests(unittest.TestCase):
                 self.assertEqual(list(self.lua.eval("calls").values()), ["track %d" % quest])
                 self.left_alone()
 
-    # "Highlight in quest log" (off by default, #645): a quest that isn't tracked is tracked,
+    # "Highlight quest in log on click" (off by default, #645): a quest that isn't tracked is tracked,
     # then focused, as Blizzard's own icons do; the quest's details and the quest log are still left alone
 
     def test_click_with_tracking_on_tracks_an_untracked_quest_then_focuses_it(self):
