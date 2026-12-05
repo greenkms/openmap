@@ -293,6 +293,9 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 { name = "Undercity banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1497] = { { 50, 50 } } } },
                 { name = "Ironforge banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1537] = { { 50, 50 } } } },
                 { name = "Alchemist", subName = "Expert Alchemist", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 20, 50 } } } },
+                -- (Korean subnames, as Questie translates them: an alchemy trainer, and one of no profession)
+                { name = "Korean alchemist", subName = "연금술 전문가", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 22, 50 } } } },
+                { name = "Korean other", subName = "기타 숙련가", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 24, 50 } } } },
             }
             provider = {
                 db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4, BANKER = 8 },
@@ -320,6 +323,19 @@ class ServiceDiscoveryTests(unittest.TestCase):
             function Shown(kind) return sets["tf_" .. kind].pins[1]:IsShown() end
             function Kinds() return mod.TOWNSFOLK end
             function Mod() return mod end
+            -- Questie itself, not a provider: its database, zones and Townsfolk module (its trainer lists by skill)
+            function StartQuestie(folk)
+                QuestieLoader = { ImportModule = function(_, name)
+                    if name == "QuestieDB" then return provider.db elseif name == "ZoneDB" then return provider.zones
+                    elseif name == "Townsfolk" then return folk end
+                end }
+                ns:InitDB()
+                mod.db.foundOnly = false
+                mod:SetupTownsfolk(map)
+                mod.SetTownsfolkProvider(nil)
+                map:Show()
+                RunTimers(0)
+            end
         """, ns)
         lua.execute((ADDON / "Map" / "Townsfolk.lua").read_text(encoding="utf-8"), "OpenMap", ns)
         return lua
@@ -406,6 +422,24 @@ class ServiceDiscoveryTests(unittest.TestCase):
             mod:RefreshTownsfolk() RunTimers(0)
             assert(sets.tf_prof_alchemy.pins[1].look.texture == "Interface\\Minimap\\Tracking\\Profession", "back")
             assert(sets.tf_vendor.pins[1] == vendor, "the other townsfolk left as they were")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_profession_trainers_by_questies_lists_in_any_language(self):
+        # (koKR: Questie's subnames are Korean, and every profession trainer was an "other" one, #661)
+        self.session().execute(r"""
+            StartQuestie({ townsfolk = {}, professionTrainers = { [171] = { 7 }, [164] = {} } })
+            local mod = Mod()
+            mod.db.townsfolk.prof_alchemy, mod.db.townsfolk.profTrainer = true, true
+            mod:RefreshTownsfolk() RunTimers(0)
+            local names = {}
+            for _, key in ipairs({ "prof_alchemy", "profTrainer" }) do
+                names[key] = {}
+                for _, pin in ipairs(sets["tf_" .. key].pins) do names[key][pin.data.name] = true end
+            end
+            assert(names.prof_alchemy["Korean alchemist"] and names.prof_alchemy["Alchemist"], "listed by Questie, and by English words")
+            assert(not names.profTrainer["Korean alchemist"], "not an other trainer")
+            assert(names.profTrainer["Korean other"], "a trainer of no profession stays an other one")
             assert(#ERRORS == 0, ERRORS[1])
         """)
 

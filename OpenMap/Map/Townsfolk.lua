@@ -150,6 +150,12 @@ local function ProfOf(sub)
 		if sub:find(w[1], 1, true) then return w[2] end
 	end
 end
+-- the professions by the game's skill line IDs, as Questie's own lists of profession trainers key them
+local SKILL_PROF = {
+	[129] = "firstaid", [164] = "blacksmithing", [165] = "leatherworking", [171] = "alchemy", [182] = "herbalism",
+	[185] = "cooking", [186] = "mining", [197] = "tailoring", [202] = "engineering", [333] = "enchanting",
+	[356] = "fishing", [393] = "skinning",
+}
 local told = false              -- said once this session that Questie isn't installed
 
 -- another addon's NPC database in Questie's shape (OpenMapAPI.RegisterTownsfolkProvider): { db, zones,
@@ -391,8 +397,31 @@ local function Build(kinds, done)
 	-- (what's asked of every NPC, once: the rank only when rare mobs are wanted; a trainer's kind
 	-- from its subname once per NPC, not once per trainer kind)
 	local needRank = false
-	for _, k in ipairs(kinds) do if k.rare then needRank = true end end
+	local needProf = false
+	for _, k in ipairs(kinds) do
+		if k.rare then needRank = true end
+		if k.prof or k.profession then needProf = true end
+	end
+	-- a profession trainer's profession from Questie's lists of them, by skill: its subname is in the
+	-- client's language where Questie translates it, and every Korean trainer was an "other" one (#661).
+	-- (The subname's English words for the trainers those lists leave out.) Its lists are made a moment
+	-- after its database loads: waited for, a while
+	local trainedBy = {}
+	if needProf and not provider and _G.QuestieLoader then
+		local ok, folk = pcall(_G.QuestieLoader.ImportModule, _G.QuestieLoader, "Townsfolk")
+		local lists = ok and type(folk) == "table" and folk.professionTrainers
+		if type(lists) == "table" then
+			for skill, list in pairs(lists) do
+				local prof = SKILL_PROF[skill]
+				if prof and type(list) == "table" then
+					for _, id in ipairs(list) do trainedBy[id] = prof end
+				end
+			end
+			if not next(trainedBy) and folk.townsfolk == nil and tries < 10 then return done(false) end
+		end
+	end
 	local function TrainerOf(id)
+		if trainedBy[id] then return "prof", trainedBy[id] end
 		local sub = (QDB.QueryNPCSingle(id, "subName") or ""):lower()
 		for _, c in ipairs(classNames) do
 			if sub:find(c[1], 1, true) then return "class", c[2] end

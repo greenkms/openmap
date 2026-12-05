@@ -12,6 +12,10 @@
 - **Inside a dungeon, the map opens on that dungeon in every language**: in Chinese, Korean and Russian,
   OpenMap matched every dungeon's name to the same map, so opening the map inside one could show another
   (#657).
+- **Profession trainers sorted by profession in every language**: in Korean, and wherever Questie shows NPCs'
+  titles in your language, every profession trainer was under "Other trainers" (#661). OpenMap now takes
+  each trainer's profession from Questie's own lists of profession trainers, and from the title's English
+  words for any those lists leave out.
 
 ## v0.8.17 (2026-12-05)
 
