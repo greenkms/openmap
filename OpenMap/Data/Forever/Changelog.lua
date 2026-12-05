@@ -5,7 +5,8 @@ local _, ns = ...
 
 ns.MapChangelog = {
 	{ version = "Unreleased", date = "", heads = { [1] = "Fixed", }, items = {
-		"|cff6e2c0aUndercity's trainers and vendors show again|r: with \"Only places you've found\" on, none of Undercity's trainers, vendors or other townsfolk showed, however much of it you'd been through. The game says nothing about exploring on Undercity's underground map, so OpenMap now asks the zone it's in, at the same place (the Ruins of Lordaeron over it), as for any map the game has no answer for.",
+		"|cff6e2c0aTrainers and vendors in Undercity and Ironforge show again|r: with \"Only places you've found\" on, the trainers, vendors and other townsfolk of Undercity and Ironforge stayed hidden, however much of the city you'd been through (#655). The game says nothing about exploring on those cities' own maps, so OpenMap now asks the zone the city is in, at the same place: Tirisfal Glades for Undercity, Dun Morogh for Ironforge.",
+		"|cff6e2c0aInside a dungeon, the map opens on that dungeon in every language|r: in Chinese, Korean and Russian, OpenMap matched every dungeon's name to the same map, so opening the map inside one could show another (#657).",
 	} },
 	{ version = "v0.8.17", date = "2026-12-05", heads = { [1] = "New", [2] = "Changed", [3] = "Improved", [4] = "Fixed", }, items = {
 		"|cff6e2c0aLock the map window|r: \"Lock the map window\", in the map's menu under \"The map\" and in Options, hides the windowed map's title bar and corner grips, so a stray drag no longer moves or sizes it (handy with an addon that places the map itself). The size slider still scales it. Off by default (#554). By DocCr0c.",

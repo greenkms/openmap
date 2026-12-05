@@ -820,10 +820,13 @@ end
 local instanceMaps
 -- an instance's map, by its name: a dungeon map before a micro map of the same name, and never an
 -- entrance cave's (Data/Caves.lua: Wailing Caverns' cave shares the dungeon's name); names matched
--- without "The", case or punctuation (the game's "Deadmines" is its map's "The Deadmines")
+-- without "The", case, spaces or punctuation (the game's "Deadmines" is its map's "The Deadmines").
+-- Letters outside ASCII are kept: they were dropped, and every Chinese, Korean or Russian name came to
+-- the same empty key, so every instance opened one map, Dalaran's (#657)
 function S.InstanceMap(name)
 	if type(name) ~= "string" or name == "" then return end
-	local function NameKey(n) return (n:lower():gsub("^the ", ""):gsub("[^%w]", "")) end
+	local curly = string.char(0xE2, 0x80, 0x99)   -- (’, punctuation outside ASCII)
+	local function NameKey(n) return (n:lower():gsub("^the ", ""):gsub(curly, ""):gsub("[%s%p]", "")) end
 	if not instanceMaps then
 		instanceMaps = {}
 		local caves = ns.MapCaves or {}
@@ -833,7 +836,7 @@ function S.InstanceMap(name)
 			if (kind == Enum.UIMapType.Dungeon or kind == Enum.UIMapType.Micro) and info.name and not caves[id] then
 				local key = NameKey(info.name)
 				local had = instanceMaps[key]
-				if not had or (kind == Enum.UIMapType.Dungeon and had.kind ~= Enum.UIMapType.Dungeon) then
+				if key ~= "" and (not had or (kind == Enum.UIMapType.Dungeon and had.kind ~= Enum.UIMapType.Dungeon)) then
 					instanceMaps[key] = { id = id, kind = kind }
 				end
 			end

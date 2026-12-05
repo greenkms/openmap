@@ -4,10 +4,14 @@
 
 ### Fixed
 
-- **Undercity's trainers and vendors show again**: with "Only places you've found" on, none of Undercity's
-  trainers, vendors or other townsfolk showed, however much of it you'd been through. The game says
-  nothing about exploring on Undercity's underground map, so OpenMap now asks the zone it's in, at the
-  same place (the Ruins of Lordaeron over it), as for any map the game has no answer for.
+- **Trainers and vendors in Undercity and Ironforge show again**: with "Only places you've found" on, the
+  trainers, vendors and other townsfolk of Undercity and Ironforge stayed hidden, however much of the city
+  you'd been through (#655). The game says nothing about exploring on those cities' own maps, so OpenMap
+  now asks the zone the city is in, at the same place: Tirisfal Glades for Undercity, Dun Morogh for
+  Ironforge.
+- **Inside a dungeon, the map opens on that dungeon in every language**: in Chinese, Korean and Russian,
+  OpenMap matched every dungeon's name to the same map, so opening the map inside one could show another
+  (#657).
 
 ## v0.8.17 (2026-12-05)
 

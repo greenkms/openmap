@@ -245,11 +245,16 @@ class ServiceDiscoveryTests(unittest.TestCase):
             local S = ns.MapStitch
             sets, discovered, queries = {}, {}, 0
             function S.IsBuilt() return true end
-            local RECTS = { [1429] = { .1, .2, .3, .4 }, [1458] = { .12, .14, .32, .34 }, [1420] = { .1, .2, .3, .4 } }
+            local RECTS = { [1429] = { .1, .2, .3, .4 }, [1458] = { .12, .14, .32, .34 }, [1420] = { .1, .2, .3, .4 },
+                [1455] = { .5, .52, .3, .32 }, [1426] = { .4, .6, .2, .4 } }
             function S.Rect(id) local r = RECTS[id] if r then return r[1], r[2], r[3], r[4] end end
             C_Map = C_Map or {}
-            function C_Map.GetMapInfo(id) if id == 1458 then return { parentMapID = 1420 } end end
-            cityExplored, cityAsked = false, nil
+            local INFO = { [1458] = { parentMapID = 1420, mapType = 3 }, [1455] = { parentMapID = 1426, mapType = 3 },
+                [1420] = { parentMapID = 1415, mapType = 3 }, [1426] = { parentMapID = 1415, mapType = 3 },
+                [1429] = { parentMapID = 1415, mapType = 3 }, [1415] = { parentMapID = 947, mapType = 2 } }
+            function C_Map.GetMapInfo(id) return INFO[id] end
+            rawset(Enum, "UIMapType", { Continent = 2, Zone = 3 })
+            cityExplored, cityAsked, ironforgeExplored, continentAsked = false, nil, false, 0
             function S.PinSet(key)
                 sets[key] = sets[key] or { pins = {}, on = true }
                 return sets[key]
@@ -269,6 +274,10 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 -- (the underground Undercity's map answers nil: its zone, Tirisfal Glades, at the same place)
                 if id == 1458 then return nil end
                 if id == 1420 then cityAsked = { p.x, p.y } return cityExplored and { 1497 } or {} end
+                -- (Ironforge's map answers an empty list: its zone, Dun Morogh, at the same place)
+                if id == 1455 then return {} end
+                if id == 1426 then return ironforgeExplored and math.abs(p.x - .55) < 1e-9 and math.abs(p.y - .55) < 1e-9 and { 1537 } or {} end
+                if id == 1415 then continentAsked = continentAsked + 1 return { 1 } end
                 assert(id == 1429, "must query the spawn's own map")
                 queries = queries + 1
                 if p.x == .8 then return nil end
@@ -282,13 +291,14 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 { name = "Unknown inn", npcFlags = 2, friendlyToFaction = "A", spawns = { [12] = { { 80, 50 } } } },
                 { name = "Rare", rank = 4, spawns = { [12] = { { 60, 50 } } } },
                 { name = "Undercity banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1497] = { { 50, 50 } } } },
+                { name = "Ironforge banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1537] = { { 50, 50 } } } },
                 { name = "Alchemist", subName = "Expert Alchemist", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 20, 50 } } } },
             }
             provider = {
                 db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4, BANKER = 8 },
                     QueryNPCSingle = function(id, field) return npc[id][field] end,
                     QueryObjectSingle = function() return { [12] = { { 30, 50 } } } end },
-                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 elseif id == 1497 then return 1458 end end },
+                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 elseif id == 1497 then return 1458 elseif id == 1537 then return 1455 end end },
                 mailboxes = function() return { 1 } end,
             }
             map = CreateFrame("Frame")
@@ -413,6 +423,24 @@ class ServiceDiscoveryTests(unittest.TestCase):
             FireEvent("MAP_EXPLORATION_UPDATED")
             RunTimers(0)
             assert(pin:IsShown(), "found with its zone")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_a_city_answering_nothing_explored_asks_its_zone_and_a_zone_not_its_continent(self):
+        # (Ironforge: the class trainer a player trains with stayed hidden, #655. A zone's own unexplored
+        # spot isn't asked of Eastern Kingdoms, which has every zone the character has been to)
+        self.session().execute("""
+            Start()
+            Mod().db.townsfolk.banker = true
+            Mod():RefreshTownsfolk() RunTimers(0)
+            local pin
+            for _, p in ipairs(sets.tf_banker.pins) do if p.serviceMap == 1455 then pin = p end end
+            assert(pin and not pin:IsShown(), "Ironforge not found yet")
+            ironforgeExplored = true
+            FireEvent("MAP_EXPLORATION_UPDATED")
+            RunTimers(0)
+            assert(pin:IsShown(), "found with Dun Morogh, at the same place")
+            assert(not Shown("vendor") and continentAsked == 0, "a zone's unexplored spot stays unexplored")
             assert(#ERRORS == 0, ERRORS[1])
         """)
 

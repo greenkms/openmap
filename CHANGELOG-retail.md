@@ -1,5 +1,13 @@
 # OpenMap changelog
 
+## Unreleased
+
+### Fixed
+
+- **Inside a dungeon or raid, the map opens on it in every language**: in Chinese, Korean and Russian,
+  OpenMap matched every instance's name to the same map, so opening the map inside one showed another:
+  Firelands opened Dalaran (#657).
+
 ## v0.8.17 (2026-12-05)
 
 ### New
