@@ -1,5 +1,14 @@
 # OpenMap changelog
 
+## Unreleased
+
+### Fixed
+
+- **Undercity's trainers and vendors show again**: with "Only places you've found" on, none of Undercity's
+  trainers, vendors or other townsfolk showed, however much of it you'd been through. The game says
+  nothing about exploring on Undercity's underground map, so OpenMap now asks the zone it's in, at the
+  same place (the Ruins of Lordaeron over it), as for any map the game has no answer for.
+
 ## v0.8.17 (2026-12-05)
 
 ### New

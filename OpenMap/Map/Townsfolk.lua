@@ -225,6 +225,24 @@ local function FoundOnly()
 	return ns.Client == "Forever" and mod.db.foundOnly and true or false
 end
 
+-- the areas explored at a point of a map; where the map itself has none to answer (the game gives nil on
+-- the underground Undercity's, so every trainer and vendor there stayed hidden), the zone it's in is
+-- asked at the same place: the Ruins of Lordaeron over it
+local function ExploredAt(at, mapID, x, y)
+	local areas = Safe.Call(at, mapID, CreateVector2D(x, y))
+	if areas ~= nil or not (C_Map and C_Map.GetMapInfo) then return areas end
+	local info = Safe.Call(C_Map.GetMapInfo, mapID)
+	local parent = type(info) == "table" and info.parentMapID
+	if not (parent and parent > 0) then return end
+	local l, r, t, b = S.Rect(mapID)
+	local pl, pr, pt, pb = S.Rect(parent)
+	if not (l and pl) or pr <= pl or pb <= pt then return end
+	local px = (l + x * (r - l) - pl) / (pr - pl)
+	local py = (t + y * (b - t) - pt) / (pb - pt)
+	if px < 0 or px > 1 or py < 0 or py > 1 then return end
+	return Safe.Call(at, parent, CreateVector2D(px, py))
+end
+
 local function ShowService(pin, onlyFound)
 	-- Ask at the spawn itself: a neighbouring explored area doesn't reveal this service.
 	-- Confirmed discoveries last for the character's session, even if the API is briefly unavailable.
@@ -232,7 +250,7 @@ local function ShowService(pin, onlyFound)
 		local at = C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition
 		local x, y = pin.serviceX, pin.serviceY
 		if at and CreateVector2D and Safe.Finite(x, y) and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-			local areas = Safe.Call(at, pin.serviceMap, CreateVector2D(x, y))
+			local areas = ExploredAt(at, pin.serviceMap, x, y)
 			pin.serviceFound = type(areas) == "table" and #areas > 0
 		end
 	end

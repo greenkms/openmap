@@ -245,7 +245,11 @@ class ServiceDiscoveryTests(unittest.TestCase):
             local S = ns.MapStitch
             sets, discovered, queries = {}, {}, 0
             function S.IsBuilt() return true end
-            function S.Rect(id) if id == 1429 then return .1, .2, .3, .4 end end
+            local RECTS = { [1429] = { .1, .2, .3, .4 }, [1458] = { .12, .14, .32, .34 }, [1420] = { .1, .2, .3, .4 } }
+            function S.Rect(id) local r = RECTS[id] if r then return r[1], r[2], r[3], r[4] end end
+            C_Map = C_Map or {}
+            function C_Map.GetMapInfo(id) if id == 1458 then return { parentMapID = 1420 } end end
+            cityExplored, cityAsked = false, nil
             function S.PinSet(key)
                 sets[key] = sets[key] or { pins = {}, on = true }
                 return sets[key]
@@ -262,6 +266,9 @@ class ServiceDiscoveryTests(unittest.TestCase):
 
             function CreateVector2D(x, y) return { x = x, y = y } end
             C_MapExplorationInfo = { GetExploredAreaIDsAtPosition = function(id, p)
+                -- (the underground Undercity's map answers nil: its zone, Tirisfal Glades, at the same place)
+                if id == 1458 then return nil end
+                if id == 1420 then cityAsked = { p.x, p.y } return cityExplored and { 1497 } or {} end
                 assert(id == 1429, "must query the spawn's own map")
                 queries = queries + 1
                 if p.x == .8 then return nil end
@@ -274,13 +281,14 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 { name = "Vendor", npcFlags = 1, friendlyToFaction = "A", spawns = { [12] = { { 40, 50 } } } },
                 { name = "Unknown inn", npcFlags = 2, friendlyToFaction = "A", spawns = { [12] = { { 80, 50 } } } },
                 { name = "Rare", rank = 4, spawns = { [12] = { { 60, 50 } } } },
+                { name = "Undercity banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1497] = { { 50, 50 } } } },
                 { name = "Alchemist", subName = "Expert Alchemist", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 20, 50 } } } },
             }
             provider = {
-                db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4 },
+                db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4, BANKER = 8 },
                     QueryNPCSingle = function(id, field) return npc[id][field] end,
                     QueryObjectSingle = function() return { [12] = { { 30, 50 } } } end },
-                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 end end },
+                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 elseif id == 1497 then return 1458 end end },
                 mailboxes = function() return { 1 } end,
             }
             map = CreateFrame("Frame")
@@ -388,6 +396,23 @@ class ServiceDiscoveryTests(unittest.TestCase):
             mod:RefreshTownsfolk() RunTimers(0)
             assert(sets.tf_prof_alchemy.pins[1].look.texture == "Interface\\Minimap\\Tracking\\Profession", "back")
             assert(sets.tf_vendor.pins[1] == vendor, "the other townsfolk left as they were")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_a_city_with_no_exploration_of_its_own_asks_its_zone(self):
+        # (Undercity: the game answers nil at every point of its map, and its trainers all stayed hidden)
+        self.session().execute("""
+            Start()
+            Mod().db.townsfolk.banker = true
+            Mod():RefreshTownsfolk() RunTimers(0)
+            local pin
+            for _, p in ipairs(sets.tf_banker.pins) do if p.serviceMap == 1458 then pin = p end end
+            assert(pin and not pin:IsShown(), "the Ruins of Lordaeron over it not explored yet")
+            assert(math.abs(cityAsked[1] - .3) < 1e-9 and math.abs(cityAsked[2] - .3) < 1e-9, "asked at the same place on its zone")
+            cityExplored = true
+            FireEvent("MAP_EXPLORATION_UPDATED")
+            RunTimers(0)
+            assert(pin:IsShown(), "found with its zone")
             assert(#ERRORS == 0, ERRORS[1])
         """)
 
