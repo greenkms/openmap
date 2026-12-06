@@ -443,6 +443,26 @@ class ServiceDiscoveryTests(unittest.TestCase):
             assert(#ERRORS == 0, ERRORS[1])
         """)
 
+    def test_profession_trainers_by_the_professions_names_in_the_clients_language(self):
+        # (no lists from Questie, a provider's database: the profession's name as the game gives it, after the
+        # English words. From mMobiusStrip's #674)
+        self.session().execute(r"""
+            C_TradeSkillUI = { GetTradeSkillDisplayName = function(skill) return ({ [171] = "연금술", [164] = "대장기술" })[skill] end }
+            Start()
+            local mod = Mod()
+            mod.db.townsfolk.prof_alchemy, mod.db.townsfolk.profTrainer = true, true
+            mod:RefreshTownsfolk() RunTimers(0)
+            local names = {}
+            for _, key in ipairs({ "prof_alchemy", "profTrainer" }) do
+                names[key] = {}
+                for _, pin in ipairs(sets["tf_" .. key].pins) do names[key][pin.data.name] = true end
+            end
+            assert(names.prof_alchemy["Korean alchemist"] and names.prof_alchemy["Alchemist"], "by the game's name, and by English words")
+            assert(names.profTrainer["Korean other"] and not names.profTrainer["Korean alchemist"])
+            assert(not names.profTrainer["Vendor"], "a vendor isn't a trainer")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
     def test_a_city_with_no_exploration_of_its_own_asks_its_zone(self):
         # (Undercity: the game answers nil at every point of its map, and its trainers all stayed hidden)
         self.session().execute("""

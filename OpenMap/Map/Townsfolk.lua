@@ -145,17 +145,31 @@ local PROF_WORDS = {
 	{ "fishing", "fishing" }, { "fisherman", "fishing" },
 	{ "first aid", "firstaid" }, { "physician", "firstaid" },
 }
-local function ProfOf(sub)
-	for _, w in ipairs(PROF_WORDS) do
-		if sub:find(w[1], 1, true) then return w[2] end
-	end
-end
 -- the professions by the game's skill line IDs, as Questie's own lists of profession trainers key them
 local SKILL_PROF = {
 	[129] = "firstaid", [164] = "blacksmithing", [165] = "leatherworking", [171] = "alchemy", [182] = "herbalism",
 	[185] = "cooking", [186] = "mining", [197] = "tailoring", [202] = "engineering", [333] = "enchanting",
 	[356] = "fishing", [393] = "skinning",
 }
+-- (after the English words, the professions' names in the client's language, as the game gives them: a
+-- subname Questie translated, for a trainer its lists leave out or without its lists. From mMobiusStrip's #674)
+local localWords
+local function ProfOf(sub)
+	for _, w in ipairs(PROF_WORDS) do
+		if sub:find(w[1], 1, true) then return w[2] end
+	end
+	if not localWords then
+		localWords = {}
+		local Name = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+		for skill, prof in pairs(Name and SKILL_PROF or {}) do
+			local ok, n = pcall(Name, skill)
+			if ok and type(n) == "string" and n ~= "" then localWords[#localWords + 1] = { n:lower(), prof } end
+		end
+	end
+	for _, w in ipairs(localWords) do
+		if sub:find(w[1], 1, true) then return w[2] end
+	end
+end
 local told = false              -- said once this session that Questie isn't installed
 
 -- another addon's NPC database in Questie's shape (OpenMapAPI.RegisterTownsfolkProvider): { db, zones,

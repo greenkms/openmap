@@ -21,8 +21,9 @@
   (#657).
 - **Profession trainers sorted by profession in every language**: in Korean, and wherever Questie shows NPCs'
   titles in your language, every profession trainer was under "Other trainers" (#661). OpenMap now takes
-  each trainer's profession from Questie's own lists of profession trainers, and from the title's English
-  words for any those lists leave out.
+  each trainer's profession from Questie's own lists of profession trainers, and for any those lists leave
+  out, from the title's English words or the profession's name in your language. The second half by
+  mMobiusStrip.
 
 ## v0.8.17 (2026-12-05)
 
