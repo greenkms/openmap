@@ -249,10 +249,18 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 [1455] = { .5, .52, .3, .32 }, [1426] = { .4, .6, .2, .4 } }
             function S.Rect(id) local r = RECTS[id] if r then return r[1], r[2], r[3], r[4] end end
             C_Map = C_Map or {}
-            local INFO = { [1458] = { parentMapID = 1420, mapType = 3 }, [1455] = { parentMapID = 1426, mapType = 3 },
+            -- (Ironforge under Eastern Kingdoms, as the game's tables have every capital: under its continent)
+            local INFO = { [1458] = { parentMapID = 1420, mapType = 3 }, [1455] = { parentMapID = 1415, mapType = 3 },
                 [1420] = { parentMapID = 1415, mapType = 3 }, [1426] = { parentMapID = 1415, mapType = 3 },
                 [1429] = { parentMapID = 1415, mapType = 3 }, [1415] = { parentMapID = 947, mapType = 2 } }
             function C_Map.GetMapInfo(id) return INFO[id] end
+            function C_Map.GetMapChildrenInfo(id, kind)
+                local out = {}
+                for _, m in ipairs({ 1420, 1426, 1429, 1455, 1458 }) do
+                    if INFO[m].parentMapID == id and INFO[m].mapType == kind then out[#out + 1] = { mapID = m } end
+                end
+                return out
+            end
             rawset(Enum, "UIMapType", { Continent = 2, Zone = 3 })
             cityExplored, cityAsked, ironforgeExplored, continentAsked = false, nil, false, 0
             function S.PinSet(key)
@@ -481,8 +489,9 @@ class ServiceDiscoveryTests(unittest.TestCase):
         """)
 
     def test_a_city_answering_nothing_explored_asks_its_zone_and_a_zone_not_its_continent(self):
-        # (Ironforge: the class trainer a player trains with stayed hidden, #655. A zone's own unexplored
-        # spot isn't asked of Eastern Kingdoms, which has every zone the character has been to)
+        # (Ironforge: the class trainer a player trains with stayed hidden, #655; Orgrimmar's, #682. The game's
+        # tables put the capitals under their continent: its zones there are asked, Dun Morogh. A zone's own
+        # unexplored spot isn't asked of Eastern Kingdoms, which has every zone the character has been to)
         self.session().execute("""
             Start()
             Mod().db.townsfolk.banker = true

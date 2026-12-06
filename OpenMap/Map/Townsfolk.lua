@@ -246,9 +246,12 @@ local function FoundOnly()
 end
 
 -- the areas explored at a point of a map; where a city's or cave's map has none (the game gives nil on
--- the underground Undercity's, and none in Ironforge, so their trainers and vendors stayed hidden, #655),
--- the zone it's in is asked at the same place: the Ruins of Lordaeron over Undercity, Ironforge in Dun
--- Morogh. (Only a zone: a zone's own map isn't answered by its continent's)
+-- the underground Undercity's, and none in Ironforge or Orgrimmar, so their trainers and vendors stayed
+-- hidden, #655, #682), the zone it's in is asked at the same place: the Ruins of Lordaeron over Undercity,
+-- Ironforge in Dun Morogh, Orgrimmar in Durotar. The game's tables put the capitals under their continent,
+-- not their zone: then the continent's zones round that place are asked. (Only zones: a zone's own map
+-- isn't answered by its continent's)
+local zonesOf = {}               -- continent -> its zones (C_Map.GetMapChildrenInfo), for ExploredAt
 local function ExploredAt(at, mapID, x, y)
 	local areas = Safe.Call(at, mapID, CreateVector2D(x, y))
 	if (type(areas) == "table" and #areas > 0) or not (C_Map and C_Map.GetMapInfo) then return areas end
@@ -256,15 +259,29 @@ local function ExploredAt(at, mapID, x, y)
 	local parent = type(info) == "table" and info.parentMapID
 	if not (parent and parent > 0) then return areas end
 	local up = Safe.Call(C_Map.GetMapInfo, parent)
+	if type(up) ~= "table" then return areas end
 	local ZONE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
-	if not (type(up) == "table" and up.mapType == ZONE) then return areas end
+	local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
 	local l, r, t, b = S.Rect(mapID)
-	local pl, pr, pt, pb = S.Rect(parent)
-	if not (l and pl) or pr <= pl or pb <= pt then return areas end
-	local px = (l + x * (r - l) - pl) / (pr - pl)
-	local py = (t + y * (b - t) - pt) / (pb - pt)
-	if px < 0 or px > 1 or py < 0 or py > 1 then return areas end
-	return Safe.Call(at, parent, CreateVector2D(px, py))
+	if not l then return areas end
+	local u, v = l + x * (r - l), t + y * (b - t)
+	local function Ask(zone)
+		local pl, pr, pt, pb = S.Rect(zone)
+		if not pl or pr <= pl or pb <= pt then return end
+		local px, py = (u - pl) / (pr - pl), (v - pt) / (pb - pt)
+		if px < 0 or px > 1 or py < 0 or py > 1 then return end
+		return Safe.Call(at, zone, CreateVector2D(px, py))
+	end
+	if up.mapType == ZONE then return Ask(parent) or areas end
+	if up.mapType ~= CONTINENT or not C_Map.GetMapChildrenInfo then return areas end
+	zonesOf[parent] = zonesOf[parent] or Safe.Call(C_Map.GetMapChildrenInfo, parent, ZONE) or {}
+	for _, z in ipairs(zonesOf[parent]) do
+		if z.mapID ~= mapID then
+			local found = Ask(z.mapID)
+			if type(found) == "table" and #found > 0 then return found end
+		end
+	end
+	return areas
 end
 
 local function ShowService(pin, onlyFound)

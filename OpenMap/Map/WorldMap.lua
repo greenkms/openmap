@@ -1697,6 +1697,23 @@ local function GroupDotUnderCursor()
 	return false
 end
 
+-- the zone a map links at a world point that isn't on the stitched map (UiMapLink: Voidstorm on Quel'Thalas'
+-- map), from the deepest map there; or nil
+local function AwayZoneAt(chain, u, v)
+	local deepest = chain and chain[#chain]
+	if not deepest or deepest == WORLD or not u then return end
+	if not S.Rect(deepest) then              -- (the chain has it already, the link's rectangle on its map)
+		local info = ns.Safe.Call(C_Map.GetMapInfo, deepest)
+		return type(info) == "table" and info.mapType == Enum.UIMapType.Zone and deepest or nil
+	end
+	local x, y = FromWorld(deepest, u, v)
+	if not ns.Safe.Finite(x, y) or x < 0 or x > 1 or y < 0 or y > 1 then return end
+	local info = ns.Safe.Call(C_Map.GetMapInfoAtPosition, deepest, x, y)
+	if type(info) ~= "table" or not info.mapID or info.mapID == deepest or info.mapType ~= Enum.UIMapType.Zone then return end
+	if S.Rect(info.mapID) then return end
+	return info.mapID
+end
+
 local function OnCanvasClick(from, button)
 	if from then pinBtn.seen = true end       -- (Blizzard's waypoint provider passed it on: pinBtn.Up)
 	-- (a right-click on the map of the battleground you're in, or on a group dot anywhere, is never OpenMap's:
@@ -1740,9 +1757,14 @@ local function OnCanvasClick(from, button)
 			if id ~= WORLD and Stitchable(id) and FitZoom(id) > zoom * 1.05 then
 				local l, r, t, b = S.Rect(id)
 				GlideTo((l + r) / 2, (t + b) / 2, FitZoom(id))
-				break
+				return true
 			end
 		end
+		-- (a zone drawn on its continent's map but somewhere else in the world, Voidstorm and Harandar on
+		-- Quel'Thalas', #688: the game links it there, and it has no place on the stitched map. Its own map
+		-- opened, as Blizzard's map does)
+		local away = AwayZoneAt(chain, u, v)
+		if away and not InCombatLockdown() then S.OpenMap(away) end
 	elseif button == "RightButton" then
 		if mod.ClearFlightRoute then mod:ClearFlightRoute() end
 		-- (a city's map is its continent's child in the game's tables: out of it, its own zone comes

@@ -106,6 +106,33 @@ class ClickTests(unittest.TestCase):
             assert(OnCanvasClick(true, 'LeftButton') == true) assert(gameSet == 0 and dropped == 0 and glided == 0)
         """)
 
+    def test_a_zone_linked_on_its_continents_map_opens_its_own(self):
+        # (Voidstorm on Quel'Thalas' map, #688: the game links it there, and it has no place on the stitched map)
+        self.run_lua("""
+            Enum = { UIMapType = { Continent = 2, Zone = 3 } }
+            ns.Safe.Finite = function(...) for _, x in ipairs({ ... }) do if x ~= x or x == math.huge then return false end end return true end
+            ns.Safe.Call = function(fn, ...) return fn(...) end
+            function InCombatLockdown() return fighting or false end
+            function FromWorld(_, u, v) return u, v end
+            C_Map = { GetMapInfoAtPosition = function(id, x, y)
+                assert(id == 2537 and math.abs(x - .5) < 1e-9, "asked on the map the click is on")
+                return linked and { mapID = 2405, mapType = 3 } or { mapID = 2537, mapType = 2 } end }
+            S.ChainAt = function() return { WORLD, 13, 2537 } end
+            S.Rect = function(id) if id ~= 2405 and id ~= 2413 then return 0, 1, 0, 1 end end
+            opened = {} S.OpenMap = function(id) opened[#opened + 1] = id end
+            FitZoom = function() return 0.5 end              -- (zoomed in on Quel'Thalas: nothing to glide into)
+            assert(OnCanvasClick(true, 'LeftButton') == true) assert(#opened == 0 and glided == 0, "Quel'Thalas' own land")
+            linked = true
+            assert(OnCanvasClick(true, 'LeftButton') == true) assert(opened[1] == 2405 and glided == 0, "Voidstorm's map")
+            fighting = true
+            assert(OnCanvasClick(true, 'LeftButton') == true) assert(#opened == 1, "not in a fight")
+            fighting = false
+            -- (the chain itself ending on the link: its rectangle on the continent's map, and none on the world)
+            C_Map.GetMapInfo = function(id) return { mapID = id, mapType = 3 } end
+            S.ChainAt = function() return { WORLD, 13, 2537, 2413 } end
+            assert(OnCanvasClick(true, 'LeftButton') == true) assert(opened[2] == 2413, "Harandar's map")
+        """)
+
     # after Blizzard's provider: the hook on the map's mouse up
     def press(self, setup="", up=""):
         self.run_lua(setup + " pinBtn.Down(nil, 'LeftButton') PressDown(nil, 'LeftButton') " + up + " pinBtn.Up(nil, 'LeftButton')")

@@ -11,6 +11,9 @@
 
 ### Fixed
 
+- **Voidstorm and Harandar open from Quel'Thalas' map**: a click on them did nothing (#688). They're drawn
+  on Quel'Thalas' map but lie elsewhere in the world, so they have no place on OpenMap's map; a click there
+  now opens their own map, as on Blizzard's.
 - **Inside a dungeon or raid, the map opens on it in every language**: in Chinese, Korean and Russian,
   OpenMap matched every instance's name to the same map, so opening the map inside one showed another:
   Firelands opened Dalaran (#657).
