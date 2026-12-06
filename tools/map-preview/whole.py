@@ -123,8 +123,8 @@ def feather_mask(shape, edge, round_=False):
 def main():
     db2, cache, outdir = sys.argv[1:4]
     os.makedirs(outdir, exist_ok=True)
-    w = uimap.World(db2)
     world = uimap.read_world(os.path.join(clients.DATA, "World.lua"))
+    w = uimap.World(db2, shape=world and world["shape"])     # (each map where OpenMap draws it)
     art = Art(db2, cache)
     zk, detail_fade = client_tune()
     terr_dir = os.path.join(clients.TEX, "MapTerritory")

@@ -14,6 +14,12 @@
 - **Inside a dungeon or raid, the map opens on it in every language**: in Chinese, Korean and Russian,
   OpenMap matched every instance's name to the same map, so opening the map inside one showed another:
   Firelands opened Dalaran (#657).
+- **Pins and the waypoint line up with the map on the Eastern Kingdoms**: Azeroth's map places the Eastern
+  Kingdoms (Quel'Thalas with them) taller than they are wide, and OpenMap stretched their art to fit, so
+  OpenMap's waypoint and pins were off from other addons' icons (HandyNotes) and from Blizzard's
+  coordinates, further the further down the map, up to an eighth of its height (#634, #673). Those lands, and Northrend, the
+  draenei isles and Tol Barad, which had the same fault the other way, are now drawn their true shape:
+  the Eastern Kingdoms a little shorter, the others a little narrower.
 
 ## v0.8.17 (2026-12-05)
 

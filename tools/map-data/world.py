@@ -116,6 +116,8 @@ def main():
                 else: continue
                 keep.append(reg); break
         if keep: yards[g] = keep
+    # each region a yard as long both ways, as the maps' art is (uimap.make_shape: #634, #673)
+    shape, yards = uimap.make_shape(yards, *w.art(uimap.WORLD)[1:3])
     # the game maps whose minimap shows on each continent: those of its stitched zones
     minimap = {}
     for m in cand:
@@ -133,7 +135,10 @@ def main():
         fh.write("--   continents: stitched (their art and land); zones: [uiMapID] = 1 a zone, 2 a city (over its zone)\n")
         fh.write("--   yards: [game map] = { { x0, x1, y0, y1, au, bu, av, bv } }: in that world box, u = au + bu * y, v = av + bv * x\n")
         fh.write("--   minimap: [continent] = the game maps whose minimap tiles show on it\n")
-        fh.write("--   alias: [uiMapID] = the stitched map it's another version of (a player phased into it sees ours)\n\n")
+        fh.write("--   alias: [uiMapID] = the stitched map it's another version of (a player phased into it sees ours)\n")
+        fh.write("--   shape: [game map] = { { l, r, t, b, ou, ku, ov, kv } }: its land in that box on Azeroth's map is drawn with\n")
+        fh.write("--     u at ou + ku * u, v at ov + kv * v, a yard as long both ways (tools/uimap.py's make_shape; #634, #673)\n")
+        fh.write("--   shapeOf: [uiMapID] = the game map whose shape its rectangle takes\n\n")
         fh.write("local _, ns = ...\n\nns.MapWorld = {\n")
         fh.write("\tcontinents = { %s },\n" % ", ".join(str(c) for c in continents))
         fh.write("\tzones = {\n")
@@ -148,6 +153,13 @@ def main():
         fh.write("\t},\n\talias = {\n")
         for m in sorted(alias):
             if alias[m] in kinds: fh.write("\t\t[%d] = %d,   -- %s\n" % (m, alias[m], w.uimap[m]["Name_lang"]))
+        fh.write("\t},\n\tshape = {\n")
+        for g in sorted(shape):
+            fh.write("\t\t[%d] = { %s },\n" % (g, ", ".join("{ %s }" % ", ".join("%.10g" % v for v in box) for box in shape[g])))
+        fh.write("\t},\n\tshapeOf = {\n")
+        for m in sorted(set(continents) | set(kinds) | {a for a in alias if alias[a] in kinds}):
+            g = w.gamemap_of(m)
+            if g in shape: fh.write("\t\t[%d] = %d,   -- %s\n" % (m, g, w.uimap[m]["Name_lang"]))
         fh.write("\t},\n}\n")
     print("wrote %s: %d continents, %d zones (%d cities), %d game maps" % (os.path.relpath(out, clients.REPO), len(continents),
           sum(1 for k in kinds.values() if k == 1), sum(1 for k in kinds.values() if k == 2), len(yards)))
