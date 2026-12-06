@@ -850,6 +850,10 @@ function mod:WindowOptions(opts, get, set, off)
 	opts.lockWindow = { type = "toggle", name = L["Lock the map window"], order = 25.5, get = get,
 		set = function(info, v) set(info, v) ShowMovers() end, disabled = function() return off() or classicMap end,
 		desc = L["The windowed map's title bar and bottom corners no longer move or size it, so it isn't moved by accident. The size slider still scales it."] }
+	-- (Nav.lua's box; here with the window's other options: it's on the window's title bar)
+	opts.titleSearch = { type = "toggle", name = L["Find a place on the title bar"], order = 25.6, get = get,
+		set = function(info, v) set(info, v) if mod.RefreshTitleSearch then mod.RefreshTitleSearch() end end, disabled = off,
+		desc = L["The search box on the map's title bar. Off: it comes up only while you use its key (Key Bindings > OpenMap: Find a place)."] }
 	opts.resetWindow = { type = "execute", name = L["Reset size and place"], order = 26, disabled = moved,
 		func = function() mod:ResetWindow() end }
 end

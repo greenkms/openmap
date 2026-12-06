@@ -4,7 +4,8 @@
 local _, ns = ...
 
 ns.MapChangelog = {
-	{ version = "Unreleased", date = "", heads = { [1] = "Fixed", }, items = {
+	{ version = "Unreleased", date = "", heads = { [1] = "New", [2] = "Fixed", }, items = {
+		"|cff6e2c0aThe search box can come off the title bar|r: \"Find a place on the title bar\", in the map's menu under \"The map\" and in Options, takes \"Find a place\" off the map's title bar, where it covered the quest log's own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find a place), and goes once you're done. On by default.",
 		"|cff6e2c0aInside a dungeon or raid, the map opens on it in every language|r: in Chinese, Korean and Russian, OpenMap matched every instance's name to the same map, so opening the map inside one showed another: Firelands opened Dalaran (#657).",
 	} },
 	{ version = "v0.8.17", date = "2026-12-05", heads = { [1] = "New", [2] = "Fixed", }, items = {

@@ -637,5 +637,9 @@
  "Hearthstone bound to %s. Position unknown. Bind there again with OpenMap enabled to record it.": "Ruhestein gebunden an: %s. Die Position ist unbekannt. Legt dort mit aktiviertem OpenMap erneut Euren Heimatort fest, um sie zu speichern.",
  "Your hearthstone's bind location is unavailable.": "Der Bindungsort Eures Ruhesteins ist nicht verfügbar.",
  "Lock the map window": "Kartenfenster sperren",
- "The windowed map's title bar and bottom corners no longer move or size it, so it isn't moved by accident. The size slider still scales it.": "Titelleiste und untere Ecken verschieben die Fensterkarte nicht mehr und ändern ihre Größe nicht mehr, damit sie nicht versehentlich verschoben wird. Der Regler „Kartengröße“ skaliert sie weiterhin."
+ "The windowed map's title bar and bottom corners no longer move or size it, so it isn't moved by accident. The size slider still scales it.": "Titelleiste und untere Ecken verschieben die Fensterkarte nicht mehr und ändern ihre Größe nicht mehr, damit sie nicht versehentlich verschoben wird. Der Regler „Kartengröße“ skaliert sie weiterhin.",
+ "Find a place on the title bar": "Ort suchen in der Titelleiste",
+ "The search box on the map's title bar. Off: it comes up only while you use its key (Key Bindings > OpenMap: Find a place).": "Das Suchfeld in der Titelleiste der Karte. Aus: Es erscheint nur, während Ihr seine Taste benutzt (Tastaturbelegung > OpenMap: Ort suchen).",
+ "Modern trainer icons": "Moderne Lehrersymbole",
+ "Trainers on the map with each profession's own icon, your class's icon and a beast for pet trainers. Off: the game's classic trainer icons.": "Lehrer auf der Karte mit dem eigenen Symbol jedes Berufs, dem Symbol Eurer Klasse und einem Tier für Tierausbilder. Aus: die klassischen Lehrersymbole des Spiels."
 }

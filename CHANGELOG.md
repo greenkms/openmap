@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### New
+
+- **The search box can come off the title bar**: "Find a place on the title bar", in the map's menu under
+  "The map" and in Options, takes "Find a place" off the map's title bar, where it covered the quest log's
+  own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find
+  a place), and goes once you're done. On by default.
+
 ### Fixed
 
 - **Trainers and vendors in Undercity and Ironforge show again**: with "Only places you've found" on, the
