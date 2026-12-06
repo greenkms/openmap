@@ -725,5 +725,48 @@ class HideShapesTests(unittest.TestCase):
         self.assertFalse(right.shown or right.anchored or right.masks[2].anchored or right.masks[1].anchored)
 
 
+
+def tga_alpha(path):
+    """a baked mask's alpha (a plain 32-bit TGA, bottom row first) as rows, top first, 0..1"""
+    b = path.read_bytes()
+    w, h = int.from_bytes(b[12:14], "little"), int.from_bytes(b[14:16], "little")
+    assert (b[2], b[16]) == (2, 32), path
+    px = b[18 + b[0]:]
+    rows = [[px[(y * w + x) * 4 + 3] / 255 for x in range(w)] for y in range(h)]
+    return rows if b[17] & 0x20 else rows[::-1]
+
+
+class YieldedLandTests(unittest.TestCase):
+    """WoW Forever's map of Riverglades paints its neighbours' edges, lettered with their names, and its
+    territory (MapTerritory, where its unexplored pieces' hiding reaches up close, Stitch.lua's Shade.Hide)
+    took them in, so it covered Redridge's explored land with Riverglades' blank art (#678): render.py's
+    YIELD_LAND leaves that land to its own zone"""
+
+    # the zones' rectangles on Azeroth's map (the game's UiMapAssignment, WoW Forever 1.60.1)
+    RECTS = {
+        2548: (0.771847, 0.880376, 0.549137, 0.657656),   # Riverglades
+        1433: (0.767138, 0.815715, 0.619898, 0.668494),   # Redridge Mountains
+        1428: (0.735484, 0.80103, 0.568086, 0.633603),    # Burning Steppes
+        1418: (0.776043, 0.831706, 0.529769, 0.585427),   # Badlands
+    }
+
+    def territory(self, m):
+        return tga_alpha(ADDON / "Media" / "Textures" / "Forever" / "MapTerritory" / ("%d.tga" % m))
+
+    def test_riverglades_territory_stays_off_its_neighbours_land(self):
+        rg, (l, r, t, b) = self.territory(2548), self.RECTS[2548]
+        for m in (1433, 1428, 1418):
+            other, (nl, nr, nt, nb) = self.territory(m), self.RECTS[m]
+            theirs = both = 0
+            for j in range(64):
+                for i in range(64):
+                    u, v = nl + (i + .5) / 64 * (nr - nl), nt + (j + .5) / 64 * (nb - nt)
+                    if other[int(j / 64 * len(other))][int(i / 64 * len(other[0]))] <= 0.9: continue
+                    theirs += 1
+                    if l <= u < r and t <= v < b and rg[int((v - t) / (b - t) * len(rg))][int((u - l) / (r - l) * len(rg[0]))] > 0.9:
+                        both += 1
+            self.assertGreater(theirs, 500, m)
+            self.assertLess(both / theirs, 0.02, m)     # (it was two fifths of Redridge's)
+
 if __name__ == "__main__":
     unittest.main()

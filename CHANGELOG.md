@@ -24,6 +24,10 @@
   each trainer's profession from Questie's own lists of profession trainers, and for any those lists leave
   out, from the title's English words or the profession's name in your language. The second half by
   mMobiusStrip.
+- **Explored Redridge stays visible beside Riverglades**: with unexplored areas hidden, zooming in near
+  Riverglades covered the north of Redridge Mountains, explored or not (#678). Riverglades' map paints the
+  edges of Redridge, Burning Steppes and the Badlands, and its unexplored areas were hidden over that land
+  too. Now that land is left to the zone it belongs to.
 
 ## v0.8.17 (2026-12-05)
 
