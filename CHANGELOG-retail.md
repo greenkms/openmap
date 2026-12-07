@@ -23,6 +23,9 @@
   coordinates, further the further down the map, up to an eighth of its height (#634, #673). Those lands, and Northrend, the
   draenei isles and Tol Barad, which had the same fault the other way, are now drawn their true shape:
   the Eastern Kingdoms a little shorter, the others a little narrower.
+- **Townsfolk icons no longer flash before going**: a townsfolk icon under another icon (a quest, a flight
+  master, Questie's) came up for a split second and then went, as a kind was turned on and after zooming or
+  panning back to it (#690). It now waits until the map has laid out its icons, and shows only if there's room.
 
 ## v0.8.17 (2026-12-05)
 

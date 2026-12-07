@@ -295,7 +295,12 @@ local function ShowService(pin, onlyFound)
 			pin.serviceFound = type(areas) == "table" and #areas > 0
 		end
 	end
-	pin:SetShown(not onlyFound or pin.serviceFound == true)
+	local show = not onlyFound or pin.serviceFound == true
+	-- (one Declutter.lua put aside, or that waits for its pass: shown by the pass if there's room; one hidden
+	-- here is this file's, not the pass's to bring back)
+	if show and pin.omClut then return end
+	if not show then pin.omClut = nil end
+	pin:SetShown(show)
 end
 
 local function RefreshServices(set, onlyFound)

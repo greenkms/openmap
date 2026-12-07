@@ -44,6 +44,7 @@ end
 sets = {}
 function Set(key, pins) sets[key] = { pins = pins, frame = visible } end
 S = { PinSets = function() return sets end, Roots = function() return nil, visible end }
+function S.AddPin(set, x, y) local p = Pin(x, y) set.pins[#set.pins + 1] = p return p end
 mod = { defaults = {}, db = { declutter = "hide" } }
 ns = { MapStitch = S, GetModule = function() return mod end }
 function Pass()
@@ -81,6 +82,45 @@ class DeclutterTests(unittest.TestCase):
             sets.quests = nil
             Pass()
             assert(t.shown, 'and back once the quest is gone')
+        """)
+
+    def test_a_new_townsfolk_icon_waits_for_the_pass(self):
+        # (#690: townsfolk icons turned on came up for a split second, then the pass hid those under an icon)
+        self.lua.execute("""
+            q = Pin(100, 100)
+            Set("quests", { q }) Set("tf_vendor", {})
+            local under, free = S.AddPin(sets.tf_vendor, 104, 100), S.AddPin(sets.tf_vendor, 300, 300)
+            assert(not under.shown and not free.shown, 'neither up before the pass')
+            Pass()
+            assert(not under.shown, 'the one under the quest never came up')
+            assert(free.shown, 'the free one shown by the pass')
+            local quest = S.AddPin(sets.quests, 200, 200)
+            assert(quest.shown, 'only the townsfolk wait')
+        """)
+
+    def test_a_townsfolk_icon_put_aside_stays_so_out_of_view(self):
+        # (it was shown again as it left the view, then up for REST as it came back: a flash on every zoom)
+        self.lua.execute("""
+            local hidden = { IsVisible = function() return false end }
+            q, t = Pin(100, 100), Pin(104, 100)
+            Set("quests", { q }) Set("tf_vendor", { t })
+            Pass()
+            assert(not t.shown)
+            sets.tf_vendor.frame = hidden
+            Pass()
+            assert(not t.shown, 'still aside out of view')
+            sets.quests = nil
+            sets.tf_vendor.frame = { IsVisible = function() return true end }
+            assert(not t.shown, 'not up before the pass')
+            Pass()
+            assert(t.shown, 'shown by the pass, room now')
+        """)
+
+    def test_off_shows_every_townsfolk_icon_at_once(self):
+        self.lua.execute("""
+            mod.db.declutter = "off"
+            Set("tf_vendor", {})
+            assert(S.AddPin(sets.tf_vendor, 100, 100).shown)
         """)
 
     def test_move_puts_townsfolk_beside_each_other_first(self):

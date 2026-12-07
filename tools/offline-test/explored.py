@@ -361,6 +361,21 @@ class ServiceDiscoveryTests(unittest.TestCase):
             assert(#ERRORS == 0, ERRORS[1])
         """)
 
+    def test_a_pin_the_declutter_put_aside_is_left_to_it(self):
+        # (#690: one found is shown by Declutter's pass if there's room, not here; one hidden here as not found
+        # is no longer the pass's to bring back)
+        self.session().execute("""
+            discovered[.4] = true
+            Start()
+            local vendor, inn = sets.tf_vendor.pins[1], sets.tf_innkeeper.pins[1]
+            vendor:Hide() vendor.serviceFound, vendor.omClut = nil, true
+            inn.omClut = true
+            Filtering(false) Filtering(true)
+            assert(not vendor:IsShown() and vendor.omClut, "found, but left for the pass")
+            assert(not inn:IsShown() and not inn.omClut, "not found: hidden here, not the pass's")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
     def test_exploration_updates_existing_pins_and_defers_while_closed(self):
         self.session().execute("""
             Start()
