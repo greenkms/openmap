@@ -473,5 +473,54 @@ class BisectTests(unittest.TestCase):
         self.assertEqual(3, shown_after)
 
 
+class ZoomLevelTests(unittest.TestCase):
+    """WorldMap.lua's zoom levels (OnCreateZoomLevels, after Blizzard's CreateZoomLevels), read from its source"""
+
+    def setUp(self):
+        import re
+        src = (ROOT / "Map" / "WorldMap.lua").read_text(encoding="utf-8")
+        fit = re.search(r"\nlocal function FitPx\(\).*?\nlocal function ScaleFor\(.*?\n", src, re.S)
+        levels = re.search(r"\nlocal function OnCreateZoomLevels\(self\)\n.*?\nend\n", src, re.S)
+        assert fit and levels
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            ns = { Safe = { Finite = function(...)
+                for i = 1, select("#", ...) do
+                    local n = select(i, ...)
+                    if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then return false end
+                end
+                return true
+            end } }
+            S = { Size = function() return 1000, 600 end, Rect = function() return 0.4, 0.6, 0.4, 0.6 end,
+                ArtSize = function() return 1000 end, IsBuilt = function() return true end }
+            function ExtrasBuilt() return true end
+            function Attach() end
+            function InCombatLockdown() return false end
+            active, CITY_ZOOM, ZOOM_STEP = true, 4, 1.5
+            mod = { db = { maxZoom = 2 } }
+            sc = { width = 0, height = 0, mapID = 1428 }
+            function sc:GetWidth() return self.width end
+            function sc:GetHeight() return self.height end
+            -- (Blizzard's own: a 0 px view's scale of 0 made 1)
+            sc.zoomLevels, sc.baseScale = { { scale = 1, layerIndex = 1 } }, 0
+        """ + fit.group(0) + levels.group(0) + "\nZoomLevels = OnCreateZoomLevels\n")
+
+    def test_a_view_of_no_size_leaves_blizzards_levels(self):
+        # (#698: Blizzard's OnShow sets the map while the view is 0 px across; levels of scale 0 had its
+        # ResetZoom's SetScale(0) stop the opening, "Scale must be > 0" on almost every opening. By Mortivius)
+        first = self.lua.execute("ZoomLevels(sc) return sc.zoomLevels[1].scale")
+        self.assertEqual(1, first)
+        scales, base = self.lua.execute("""
+            sc.width, sc.height = 900, 600
+            ZoomLevels(sc)
+            local out = {}
+            for i, l in ipairs(sc.zoomLevels) do out[i] = l.scale end
+            return table.concat(out, ","), sc.baseScale
+        """)
+        self.assertGreater(len(scales.split(",")), 1)
+        self.assertTrue(all(float(x) > 0 for x in scales.split(",")), scales)
+        self.assertGreater(base, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

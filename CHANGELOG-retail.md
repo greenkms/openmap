@@ -26,6 +26,10 @@
 - **Townsfolk icons no longer flash before going**: a townsfolk icon under another icon (a quest, a flight
   master, Questie's) came up for a split second and then went, as a kind was turned on and after zooming or
   panning back to it (#690). It now waits until the map has laid out its icons, and shows only if there's room.
+- **No "Scale must be > 0" as the map opens**: on almost every opening, the map raised "Scale must be > 0", and
+  closing it then raised an error in the game's world quests (#698). The game sets the map before the window
+  has its size, and OpenMap's zoom levels for a view of no size were all at scale 0. They now wait for the
+  size. Found and worked out by Mortivius.
 
 ## v0.8.17 (2026-12-05)
 
