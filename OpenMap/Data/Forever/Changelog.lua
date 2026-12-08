@@ -4,8 +4,9 @@
 local _, ns = ...
 
 ns.MapChangelog = {
-	{ version = "Unreleased", date = "", heads = { [1] = "New", [2] = "Fixed", }, items = {
+	{ version = "Unreleased", date = "", heads = { [1] = "New", [2] = "Improved", [3] = "Fixed", }, items = {
 		"|cff6e2c0aThe search box can come off the title bar|r: \"Find a place on the title bar\", in the map's menu under \"The map\" and in Options, takes \"Find a place\" off the map's title bar, where it covered the quest log's own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find a place), and goes once you're done. On by default.",
+		"When you enter a zone that needs fewer map textures, OpenMap releases the previous zone's spare textures over several frames.",
 		"|cff6e2c0aTrainers and vendors in the capitals show again|r: with \"Only places you've found\" on, the trainers, vendors and other townsfolk of Undercity, Ironforge, Orgrimmar and the other capitals stayed hidden, however much of the city you'd been through (#655, #682). The game says nothing about exploring on those cities' own maps, so OpenMap now asks the zone the city is in, at the same place: Tirisfal Glades for Undercity, Dun Morogh for Ironforge, Durotar for Orgrimmar.",
 		"|cff6e2c0aInside a dungeon, the map opens on that dungeon in every language|r: in Chinese, Korean and Russian, OpenMap matched every dungeon's name to the same map, so opening the map inside one could show another (#657).",
 		"|cff6e2c0aProfession trainers sorted by profession in every language|r: in Korean, and wherever Questie shows NPCs' titles in your language, every profession trainer was under \"Other trainers\" (#661). OpenMap now takes each trainer's profession from Questie's own lists of profession trainers, and for any those lists leave out, from the title's English words or the profession's name in your language. The second half by mMobiusStrip.",

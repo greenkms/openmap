@@ -9,6 +9,10 @@
   own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find
   a place), and goes once you're done. On by default.
 
+### Improved
+
+- When you enter a zone that needs fewer map textures, OpenMap releases the previous zone's spare textures over several frames.
+
 ### Fixed
 
 - **Trainers and vendors in the capitals show again**: with "Only places you've found" on, the trainers,
