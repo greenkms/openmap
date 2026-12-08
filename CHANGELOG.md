@@ -41,6 +41,9 @@
   has its size, and OpenMap's zoom levels for a view of no size were all at scale 0. They now wait for the
   size. Found and worked out by Mortivius.
 - Quickly reopening the map gives its art a full second to load before OpenMap releases the textures it was holding. Turning off keep-warm also stops any pending loads.
+- **Terrain view reaches inside caves**: caves with a painted map, including Night Web's Hollow by
+  Deathknell, show their in-game minimap in terrain view instead (#618). With terrain view off they
+  keep their painted maps.
 
 ## v0.8.17 (2026-12-05)
 
