@@ -4,11 +4,6 @@
 
 ### New
 
-- **The search box can come off the title bar**: "Find a place on the title bar", in the map's menu under
-  "The map" and in Options, takes "Find a place" off the map's title bar, where it covered the quest log's
-  own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find
-  a place), and goes once you're done. On by default.
-
 ### Improved
 
 - When you enter a zone that needs fewer map textures, OpenMap releases the previous zone's spare textures over several frames.
