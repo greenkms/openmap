@@ -12,6 +12,7 @@
 ### Improved
 
 - When you enter a zone that needs fewer map textures, OpenMap releases the previous zone's spare textures over several frames.
+- Quickly reopening and closing the same map view reuses textures the map is already holding.
 
 ### Fixed
 
