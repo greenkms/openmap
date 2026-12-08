@@ -15,6 +15,7 @@ class NavigationTests(unittest.TestCase):
             zone, playerU, playerV = 1, .5, .5
             mod = { defaults = {}, db = {}, char = {} }
             ns = {
+                Media = { tex = "", path = "addon/" },   -- (Core.lua's: Panel.lua's own icon, #666)
                 MapStitch = { Rect = function() return 0, 1, 0, 1 end },
                 L = setmetatable({}, { __index = function(_, key) return key end }),
             }
