@@ -95,6 +95,85 @@ class WarmFilesTests(unittest.TestCase):
         self.assertEqual(self.files(), [])
 
 
+class WarmReleaseTimerTests(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            pending, visible = {}, true
+            map = { IsShown = function() return visible end }
+            local function Frame()
+                return { shown = false,
+                    Show = function(self) self.shown = true end,
+                    Hide = function(self) self.shown = false end }
+            end
+            warmRelease, warmFrame = Frame(), Frame()
+            warmN, warmTex = 0, {}
+            Around = { feed = Frame(), tex = {}, n = 0 }
+            mod = { db = { keepWarm = true }, WarmAround = function() end }
+            ns = { Print = function() end }
+            C_Timer = { After = function(delay, cb)
+                assert(delay == 1) pending[#pending + 1] = cb
+            end }
+        """)
+        source = chunk(EXTRAS, r"\nlocal function Warm(?:LetGo|Stop)\(\).*?\nfunction mod:ToggleWarm\(\).*?\nend\n",
+                       "WarmLetGo, WarmStop and ToggleWarm")
+        self.lua.execute(source.replace("local function WarmLetGo", "function WarmLetGo", 1)
+                         .replace("local function WarmStop", "function WarmStop", 1))
+
+    def test_rapid_reopen_waits_for_the_current_opening(self):
+        self.lua.execute("WarmLetGo() visible = false WarmStop() visible = true WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 2)
+        self.lua.execute("pending[1]()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("pending[2]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+
+    def test_disabling_warm_invalidates_pending_release(self):
+        self.lua.execute("WarmLetGo() mod:ToggleWarm() pending[1]()")
+        self.assertFalse(self.lua.eval("mod.db.keepWarm"))
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 1)
+
+    def test_disabling_before_first_feed_tick_discards_queued_zone(self):
+        self.lua.execute("""
+            warmFrame, visible, zone = nil, false, 1
+            function InCombatLockdown() return false end
+            C_Map = { GetBestMapForUnit = function() return zone end }
+            ns.Safe = { Value = function(value) return value end }
+            ns.MapStitch = { IsBuilt = function() return true end,
+                WarmFiles = function(id) return { "zone" .. id } end }
+        """)
+        self.lua.execute(chunk(EXTRAS, r"\nfunction mod\.WarmAround\(\).*?\nend\n", "WarmAround"))
+        self.lua.execute("mod.WarmAround()")
+        self.assertTrue(self.lua.eval('Around.feed.shown and Around.files[1] == "zone1"'))
+        self.lua.execute("mod:ToggleWarm()")
+        self.assertFalse(self.lua.eval("Around.feed.shown"))
+        self.assertTrue(self.lua.eval("Around.files == nil and Around.mapID == nil"))
+        self.lua.execute("zone = 2 mod:ToggleWarm()")
+        self.assertTrue(self.lua.eval('Around.feed.shown and Around.files[1] == "zone2" and Around.at == 1'))
+
+    def test_reenabling_warm_does_not_revive_old_release(self):
+        self.lua.execute("WarmLetGo() mod:ToggleWarm() mod:ToggleWarm() pending[1]()")
+        self.assertTrue(self.lua.eval("mod.db.keepWarm"))
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("WarmLetGo() pending[2]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+
+    def test_normal_opening_still_releases_then_stops_on_close(self):
+        self.lua.execute("WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 1)
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("pending[1]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("visible = false WarmStop()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+
+    def test_closing_without_reopening_does_not_restart_release(self):
+        self.lua.execute("WarmLetGo() visible = false WarmStop() pending[1]()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+
+
 class BakedBuildTests(unittest.TestCase):
     """Baked.Build: a language's tiles from its own set, but those it shares with English (ns.MapZoneArt.shared)
     from the English one (paths with / here: the game's are \\)"""

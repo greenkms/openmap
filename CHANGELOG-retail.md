@@ -35,6 +35,7 @@
   closing it then raised an error in the game's world quests (#698). The game sets the map before the window
   has its size, and OpenMap's zoom levels for a view of no size were all at scale 0. They now wait for the
   size. Found and worked out by Mortivius.
+- Quickly reopening the map gives its art a full second to load before OpenMap releases the textures it was holding. Turning off keep-warm also stops any pending loads.
 
 ## v0.8.17 (2026-12-05)
 
