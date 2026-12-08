@@ -8,11 +8,15 @@
   "The map" and in Options, takes "Find a place" off the map's title bar, where it covered the quest log's
   own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find
   a place), and goes once you're done. On by default.
+- **Other addons can draw on the controller view**: OpenMapAPI's GetPadMap and PadCursorPosition
+  (docs/api.md) give an addon the controller view's canvas, its centre and zoom, and the cursor's place on it,
+  so an overlay (a spawn heatmap) follows the view. By greenkms.
 
 ### Improved
 
-- When you enter a zone that needs fewer map textures, OpenMap releases the previous zone's spare textures over several frames.
-- Quickly reopening and closing the same map view reuses textures the map is already holding.
+- **Lighter on the frame rate round zone changes**: going into a zone with less map art round it, OpenMap
+  lets go of the last zone's spare textures over several frames, not all in one; and the map closed and opened
+  again quickly keeps the textures it already holds instead of setting each again. By Syntax555.
 
 ### Fixed
 
@@ -35,7 +39,12 @@
   closing it then raised an error in the game's world quests (#698). The game sets the map before the window
   has its size, and OpenMap's zoom levels for a view of no size were all at scale 0. They now wait for the
   size. Found and worked out by Mortivius.
-- Quickly reopening the map gives its art a full second to load before OpenMap releases the textures it was holding. Turning off keep-warm also stops any pending loads.
+- **A quick reopening gives the map's art its second to load**: a release planned by an earlier opening could
+  start letting go of the textures OpenMap was holding before the new opening's second had passed, and one
+  could still start after "/openmap warm" turned keeping them off. By Syntax555.
+- **The map window stays where you put it on ultrawide screens**: where the game's interface doesn't start at
+  the screen's left edge (a centred ultrawide setup), saving the window's place or resizing it from a corner
+  shifted it. By jakobdylanc.
 
 ## v0.8.17 (2026-12-05)
 
