@@ -132,6 +132,7 @@ def canvas_from_tiles(artid):
 # overlays from OpenMap's reveal data (by art ID)
 reveal = {}
 src = open(os.path.join(WM, "Reveal.lua"), encoding="utf-8").read()
+src = src.split("ns.MapRevealCriteria")[0]           # (the pieces' table alone: its achievement places' has the same keys)
 for artid, body in re.findall(r'\[(\d+)\] = \{(.*?)\},\n', src):
     reveal[int(artid)] = re.findall(r'\["([\d:]+)"\] = "([^"]+)"', body)
 
@@ -1410,6 +1411,34 @@ def bake_mini_land():
             os.path.join(outdir_, "%d.tga" % c["id"]))
         print("baked minimap land", c["id"], c["name"], "with", n, "zones", flush=True)
 
+# land another zone has as its own that a zone's pieces paint too, left to that zone: WoW Forever's map of
+# Riverglades paints its neighbours' edges, lettered with their names (north Redridge in its Bristle Hills
+# and Meadowsbrook pieces, the east of Burning Steppes, the south of Badlands), and up close its unexplored
+# pieces' hiding (over every zone's art, Stitch.lua's Shade.Hide) covered their explored land (#678).
+# (Its land there in the zone's art px: yielded)
+YIELD_LAND = {
+    "Riverglades": ("Redridge Mountains", "Burning Steppes", "Badlands"),
+}
+def yielded(m):
+    names = YIELD_LAND.get(m["name"])
+    if not names: return None
+    k = ("yielded", m["id"])
+    if k in _cache: return _cache[k]
+    l, r, t, b = m["rect"]
+    u = l + (np.arange(1002) + 0.5) / 1002 * (r - l)
+    v = t + (np.arange(668) + 0.5) / 668 * (b - t)
+    out = np.zeros((668, 1002), bool)
+    for nm in names:
+        n = next(z for z in zones if z["name"] == nm)
+        land = ndimage.binary_fill_holes(ndimage.binary_closing(over(n)[..., 3] * edge(n) > 0.5, np.ones((3, 3)), iterations=6))
+        nl, nr, nt, nb = n["rect"]
+        x = np.floor((u - nl) / (nr - nl) * 1002).astype(int)
+        y = np.floor((v - nt) / (nb - nt) * 668).astype(int)
+        inside = np.outer((y >= 0) & (y < 668), (x >= 0) & (x < 1002))
+        out |= land[np.ix_(np.clip(y, 0, 667), np.clip(x, 0, 1001))] & inside
+    _cache[k] = out
+    return out
+
 def terr_own_raw(m):
     """a zone's own territory: its land and a little past it, its own painted sea off its coasts
     (SHORE), the cities in it; inside its frame (the unexplored shading's masks, MapZoneLand and
@@ -1422,6 +1451,8 @@ def terr_own_raw(m):
         _cache[k] = None
         return None
     land = ndimage.binary_fill_holes(ndimage.binary_closing(o[..., 3] * edge(m) > 0.5, np.ones((3, 3)), iterations=6))
+    gone = yielded(m)
+    if gone is not None: land &= ~gone
     dout = ndimage.distance_transform_edt(~land)
     tt = np.clip(1 - np.maximum(0, dout - TERR_MARGIN[0]) / TERR_MARGIN[1], 0, 1)
     terr = tt * tt * (3 - 2 * tt)
@@ -1454,7 +1485,9 @@ def terr_own_raw(m):
         if x1 <= x0 or y1 <= y0: continue
         piece = city[y0 - box[1]:y1 - box[1], x0 - box[0]:x1 - box[0]]
         terr[y0:y1, x0:x1] = np.maximum(terr[y0:y1, x0:x1], piece)
-    # never past the zone's own frame: its burnt edge and dark ink would smear over the land beside it
+    # never past the zone's own frame: its burnt edge and dark ink would smear over the land beside it; never
+    # on the land it leaves to another zone
+    if gone is not None: terr = terr * (1 - np.clip(ndimage.gaussian_filter(gone.astype(np.float32), TERR_MARGIN[1] / 2), 0, 1))
     _cache[k] = terr * edge(m)
     return _cache[k]
 

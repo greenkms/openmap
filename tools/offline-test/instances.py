@@ -1,4 +1,5 @@
 """Temporary world-marker filtering, using the production Lua 5.1 visibility paths."""
+import locale
 from pathlib import Path
 import re
 import unittest
@@ -543,6 +544,49 @@ class InstanceHostTests(unittest.TestCase):
             UpdateCoords(nil, 0.1)
             UpdateCoords(nil, 0.1)
             assert(bar.player.at.text == '' and not bar.cursor:IsShown() and refreshes == 1)
+        """)
+
+
+
+class InstanceMapTests(unittest.TestCase):
+    """S.InstanceMap: an instance's map found by its name, in any language."""
+
+    def setUp(self):
+        # (the game's Lua reads bytes in the C locale: %w has no letters outside ASCII. Python sets the
+        # system's, where some of those bytes are letters, which hid #657)
+        self.addCleanup(locale.setlocale, locale.LC_CTYPE, locale.setlocale(locale.LC_CTYPE))
+        locale.setlocale(locale.LC_CTYPE, 'C')
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute(r"""
+            S, ns = {}, { MapCaves = { [221] = true } }
+            Enum = { UIMapType = { Zone = 3, Dungeon = 4, Micro = 5 } }
+            MAPS = {
+                [125] = { name = "\232\190\190\230\139\137\231\132\182", mapType = 4 },   -- (Dalaran, zhCN)
+                [221] = { name = "The Deadmines", mapType = 4 },                                -- (an entrance cave)
+                [291] = { name = "The Deadmines", mapType = 4 },
+                [300] = { name = "Onyxia\226\128\153s Lair", mapType = 5 },
+                [301] = { name = "Onyxia's Lair", mapType = 4 },
+                [367] = { name = "\231\129\171\231\132\176\228\185\139\229\156\176", mapType = 4 },   -- (Firelands, zhCN)
+                [400] = { name = "!?", mapType = 4 },
+            }
+            C_Map = { GetMapInfo = function(id) return MAPS[id] end }
+        """)
+        self.lua.execute(re.search(r'local instanceMaps\n.*?function S\.InstanceMap\(.*?\nend\n', STITCH, re.S).group())
+
+    def test_names_outside_ascii_find_their_own_map(self):
+        # (zhCN: every name came to an empty key, and Firelands opened Dalaran, #657)
+        self.lua.execute(r"""
+            assert(S.InstanceMap(MAPS[367].name) == 367, "Firelands")
+            assert(S.InstanceMap(MAPS[125].name) == 125, "Dalaran")
+            assert(S.InstanceMap("\233\187\145\231\159\179") == nil, "a name no map has finds none")
+            assert(S.InstanceMap("!?") == nil and S.InstanceMap("?") == nil, "punctuation alone is no name")
+        """)
+
+    def test_english_names_match_as_before(self):
+        self.lua.execute(r"""
+            assert(S.InstanceMap("Deadmines") == 291, "without The, and not the entrance cave")
+            assert(S.InstanceMap("ONYXIA'S LAIR") == 301, "case, the apostrophe either way, a dungeon map first")
+            assert(S.InstanceMap("The Deadmines (Heroic)") == 291, "without what's in brackets")
         """)
 
 

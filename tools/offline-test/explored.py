@@ -245,7 +245,24 @@ class ServiceDiscoveryTests(unittest.TestCase):
             local S = ns.MapStitch
             sets, discovered, queries = {}, {}, 0
             function S.IsBuilt() return true end
-            function S.Rect(id) if id == 1429 then return .1, .2, .3, .4 end end
+            local RECTS = { [1429] = { .1, .2, .3, .4 }, [1458] = { .12, .14, .32, .34 }, [1420] = { .1, .2, .3, .4 },
+                [1455] = { .5, .52, .3, .32 }, [1426] = { .4, .6, .2, .4 } }
+            function S.Rect(id) local r = RECTS[id] if r then return r[1], r[2], r[3], r[4] end end
+            C_Map = C_Map or {}
+            -- (Ironforge under Eastern Kingdoms, as the game's tables have every capital: under its continent)
+            local INFO = { [1458] = { parentMapID = 1420, mapType = 3 }, [1455] = { parentMapID = 1415, mapType = 3 },
+                [1420] = { parentMapID = 1415, mapType = 3 }, [1426] = { parentMapID = 1415, mapType = 3 },
+                [1429] = { parentMapID = 1415, mapType = 3 }, [1415] = { parentMapID = 947, mapType = 2 } }
+            function C_Map.GetMapInfo(id) return INFO[id] end
+            function C_Map.GetMapChildrenInfo(id, kind)
+                local out = {}
+                for _, m in ipairs({ 1420, 1426, 1429, 1455, 1458 }) do
+                    if INFO[m].parentMapID == id and INFO[m].mapType == kind then out[#out + 1] = { mapID = m } end
+                end
+                return out
+            end
+            rawset(Enum, "UIMapType", { Continent = 2, Zone = 3 })
+            cityExplored, cityAsked, ironforgeExplored, continentAsked = false, nil, false, 0
             function S.PinSet(key)
                 sets[key] = sets[key] or { pins = {}, on = true }
                 return sets[key]
@@ -262,6 +279,13 @@ class ServiceDiscoveryTests(unittest.TestCase):
 
             function CreateVector2D(x, y) return { x = x, y = y } end
             C_MapExplorationInfo = { GetExploredAreaIDsAtPosition = function(id, p)
+                -- (the underground Undercity's map answers nil: its zone, Tirisfal Glades, at the same place)
+                if id == 1458 then return nil end
+                if id == 1420 then cityAsked = { p.x, p.y } return cityExplored and { 1497 } or {} end
+                -- (Ironforge's map answers an empty list: its zone, Dun Morogh, at the same place)
+                if id == 1455 then return {} end
+                if id == 1426 then return ironforgeExplored and math.abs(p.x - .55) < 1e-9 and math.abs(p.y - .55) < 1e-9 and { 1537 } or {} end
+                if id == 1415 then continentAsked = continentAsked + 1 return { 1 } end
                 assert(id == 1429, "must query the spawn's own map")
                 queries = queries + 1
                 if p.x == .8 then return nil end
@@ -274,13 +298,18 @@ class ServiceDiscoveryTests(unittest.TestCase):
                 { name = "Vendor", npcFlags = 1, friendlyToFaction = "A", spawns = { [12] = { { 40, 50 } } } },
                 { name = "Unknown inn", npcFlags = 2, friendlyToFaction = "A", spawns = { [12] = { { 80, 50 } } } },
                 { name = "Rare", rank = 4, spawns = { [12] = { { 60, 50 } } } },
+                { name = "Undercity banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1497] = { { 50, 50 } } } },
+                { name = "Ironforge banker", npcFlags = 8, friendlyToFaction = "A", spawns = { [1537] = { { 50, 50 } } } },
                 { name = "Alchemist", subName = "Expert Alchemist", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 20, 50 } } } },
+                -- (Korean subnames, as Questie translates them: an alchemy trainer, and one of no profession)
+                { name = "Korean alchemist", subName = "연금술 전문가", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 22, 50 } } } },
+                { name = "Korean other", subName = "기타 숙련가", npcFlags = 4, friendlyToFaction = "A", spawns = { [12] = { { 24, 50 } } } },
             }
             provider = {
-                db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4 },
+                db = { NPCPointers = npc, npcFlags = { VENDOR = 1, INNKEEPER = 2, TRAINER = 4, BANKER = 8 },
                     QueryNPCSingle = function(id, field) return npc[id][field] end,
                     QueryObjectSingle = function() return { [12] = { { 30, 50 } } } end },
-                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 end end },
+                zones = { GetUiMapIdByAreaId = function(_, id) if id == 12 then return 1429 elseif id == 1497 then return 1458 elseif id == 1537 then return 1455 end end },
                 mailboxes = function() return { 1 } end,
             }
             map = CreateFrame("Frame")
@@ -302,6 +331,19 @@ class ServiceDiscoveryTests(unittest.TestCase):
             function Shown(kind) return sets["tf_" .. kind].pins[1]:IsShown() end
             function Kinds() return mod.TOWNSFOLK end
             function Mod() return mod end
+            -- Questie itself, not a provider: its database, zones and Townsfolk module (its trainer lists by skill)
+            function StartQuestie(folk)
+                QuestieLoader = { ImportModule = function(_, name)
+                    if name == "QuestieDB" then return provider.db elseif name == "ZoneDB" then return provider.zones
+                    elseif name == "Townsfolk" then return folk end
+                end }
+                ns:InitDB()
+                mod.db.foundOnly = false
+                mod:SetupTownsfolk(map)
+                mod.SetTownsfolkProvider(nil)
+                map:Show()
+                RunTimers(0)
+            end
         """, ns)
         lua.execute((ADDON / "Map" / "Townsfolk.lua").read_text(encoding="utf-8"), "OpenMap", ns)
         return lua
@@ -316,6 +358,21 @@ class ServiceDiscoveryTests(unittest.TestCase):
             assert(Shown("vendor") and Shown("innkeeper"))
             Filtering(true)
             assert(not Shown("vendor") and not Shown("innkeeper"))
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_a_pin_the_declutter_put_aside_is_left_to_it(self):
+        # (#690: one found is shown by Declutter's pass if there's room, not here; one hidden here as not found
+        # is no longer the pass's to bring back)
+        self.session().execute("""
+            discovered[.4] = true
+            Start()
+            local vendor, inn = sets.tf_vendor.pins[1], sets.tf_innkeeper.pins[1]
+            vendor:Hide() vendor.serviceFound, vendor.omClut = nil, true
+            inn.omClut = true
+            Filtering(false) Filtering(true)
+            assert(not vendor:IsShown() and vendor.omClut, "found, but left for the pass")
+            assert(not inn:IsShown() and not inn.omClut, "not found: hidden here, not the pass's")
             assert(#ERRORS == 0, ERRORS[1])
         """)
 
@@ -388,6 +445,80 @@ class ServiceDiscoveryTests(unittest.TestCase):
             mod:RefreshTownsfolk() RunTimers(0)
             assert(sets.tf_prof_alchemy.pins[1].look.texture == "Interface\\Minimap\\Tracking\\Profession", "back")
             assert(sets.tf_vendor.pins[1] == vendor, "the other townsfolk left as they were")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_profession_trainers_by_questies_lists_in_any_language(self):
+        # (koKR: Questie's subnames are Korean, and every profession trainer was an "other" one, #661)
+        self.session().execute(r"""
+            StartQuestie({ townsfolk = {}, professionTrainers = { [171] = { 7 }, [164] = {} } })
+            local mod = Mod()
+            mod.db.townsfolk.prof_alchemy, mod.db.townsfolk.profTrainer = true, true
+            mod:RefreshTownsfolk() RunTimers(0)
+            local names = {}
+            for _, key in ipairs({ "prof_alchemy", "profTrainer" }) do
+                names[key] = {}
+                for _, pin in ipairs(sets["tf_" .. key].pins) do names[key][pin.data.name] = true end
+            end
+            assert(names.prof_alchemy["Korean alchemist"] and names.prof_alchemy["Alchemist"], "listed by Questie, and by English words")
+            assert(not names.profTrainer["Korean alchemist"], "not an other trainer")
+            assert(names.profTrainer["Korean other"], "a trainer of no profession stays an other one")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_profession_trainers_by_the_professions_names_in_the_clients_language(self):
+        # (no lists from Questie, a provider's database: the profession's name as the game gives it, after the
+        # English words. From mMobiusStrip's #674)
+        self.session().execute(r"""
+            C_TradeSkillUI = { GetTradeSkillDisplayName = function(skill) return ({ [171] = "연금술", [164] = "대장기술" })[skill] end }
+            Start()
+            local mod = Mod()
+            mod.db.townsfolk.prof_alchemy, mod.db.townsfolk.profTrainer = true, true
+            mod:RefreshTownsfolk() RunTimers(0)
+            local names = {}
+            for _, key in ipairs({ "prof_alchemy", "profTrainer" }) do
+                names[key] = {}
+                for _, pin in ipairs(sets["tf_" .. key].pins) do names[key][pin.data.name] = true end
+            end
+            assert(names.prof_alchemy["Korean alchemist"] and names.prof_alchemy["Alchemist"], "by the game's name, and by English words")
+            assert(names.profTrainer["Korean other"] and not names.profTrainer["Korean alchemist"])
+            assert(not names.profTrainer["Vendor"], "a vendor isn't a trainer")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_a_city_with_no_exploration_of_its_own_asks_its_zone(self):
+        # (Undercity: the game answers nil at every point of its map, and its trainers all stayed hidden)
+        self.session().execute("""
+            Start()
+            Mod().db.townsfolk.banker = true
+            Mod():RefreshTownsfolk() RunTimers(0)
+            local pin
+            for _, p in ipairs(sets.tf_banker.pins) do if p.serviceMap == 1458 then pin = p end end
+            assert(pin and not pin:IsShown(), "the Ruins of Lordaeron over it not explored yet")
+            assert(math.abs(cityAsked[1] - .3) < 1e-9 and math.abs(cityAsked[2] - .3) < 1e-9, "asked at the same place on its zone")
+            cityExplored = true
+            FireEvent("MAP_EXPLORATION_UPDATED")
+            RunTimers(0)
+            assert(pin:IsShown(), "found with its zone")
+            assert(#ERRORS == 0, ERRORS[1])
+        """)
+
+    def test_a_city_answering_nothing_explored_asks_its_zone_and_a_zone_not_its_continent(self):
+        # (Ironforge: the class trainer a player trains with stayed hidden, #655; Orgrimmar's, #682. The game's
+        # tables put the capitals under their continent: its zones there are asked, Dun Morogh. A zone's own
+        # unexplored spot isn't asked of Eastern Kingdoms, which has every zone the character has been to)
+        self.session().execute("""
+            Start()
+            Mod().db.townsfolk.banker = true
+            Mod():RefreshTownsfolk() RunTimers(0)
+            local pin
+            for _, p in ipairs(sets.tf_banker.pins) do if p.serviceMap == 1455 then pin = p end end
+            assert(pin and not pin:IsShown(), "Ironforge not found yet")
+            ironforgeExplored = true
+            FireEvent("MAP_EXPLORATION_UPDATED")
+            RunTimers(0)
+            assert(pin:IsShown(), "found with Dun Morogh, at the same place")
+            assert(not Shown("vendor") and continentAsked == 0, "a zone's unexplored spot stays unexplored")
             assert(#ERRORS == 0, ERRORS[1])
         """)
 
@@ -617,6 +748,49 @@ class HideShapesTests(unittest.TestCase):
         self.lua.execute("Shade.Hide.Cull(recs, false)")
         self.assertFalse(right.shown or right.anchored or right.masks[2].anchored or right.masks[1].anchored)
 
+
+
+def tga_alpha(path):
+    """a baked mask's alpha (a plain 32-bit TGA, bottom row first) as rows, top first, 0..1"""
+    b = path.read_bytes()
+    w, h = int.from_bytes(b[12:14], "little"), int.from_bytes(b[14:16], "little")
+    assert (b[2], b[16]) == (2, 32), path
+    px = b[18 + b[0]:]
+    rows = [[px[(y * w + x) * 4 + 3] / 255 for x in range(w)] for y in range(h)]
+    return rows if b[17] & 0x20 else rows[::-1]
+
+
+class YieldedLandTests(unittest.TestCase):
+    """WoW Forever's map of Riverglades paints its neighbours' edges, lettered with their names, and its
+    territory (MapTerritory, where its unexplored pieces' hiding reaches up close, Stitch.lua's Shade.Hide)
+    took them in, so it covered Redridge's explored land with Riverglades' blank art (#678): render.py's
+    YIELD_LAND leaves that land to its own zone"""
+
+    # the zones' rectangles on Azeroth's map (the game's UiMapAssignment, WoW Forever 1.60.1)
+    RECTS = {
+        2548: (0.771847, 0.880376, 0.549137, 0.657656),   # Riverglades
+        1433: (0.767138, 0.815715, 0.619898, 0.668494),   # Redridge Mountains
+        1428: (0.735484, 0.80103, 0.568086, 0.633603),    # Burning Steppes
+        1418: (0.776043, 0.831706, 0.529769, 0.585427),   # Badlands
+    }
+
+    def territory(self, m):
+        return tga_alpha(ADDON / "Media" / "Textures" / "Forever" / "MapTerritory" / ("%d.tga" % m))
+
+    def test_riverglades_territory_stays_off_its_neighbours_land(self):
+        rg, (l, r, t, b) = self.territory(2548), self.RECTS[2548]
+        for m in (1433, 1428, 1418):
+            other, (nl, nr, nt, nb) = self.territory(m), self.RECTS[m]
+            theirs = both = 0
+            for j in range(64):
+                for i in range(64):
+                    u, v = nl + (i + .5) / 64 * (nr - nl), nt + (j + .5) / 64 * (nb - nt)
+                    if other[int(j / 64 * len(other))][int(i / 64 * len(other[0]))] <= 0.9: continue
+                    theirs += 1
+                    if l <= u < r and t <= v < b and rg[int((v - t) / (b - t) * len(rg))][int((u - l) / (r - l) * len(rg[0]))] > 0.9:
+                        both += 1
+            self.assertGreater(theirs, 500, m)
+            self.assertLess(both / theirs, 0.02, m)     # (it was two fifths of Redridge's)
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,8 @@
 -- Only the townsfolk (vendors, trainers, mailboxes ...) give way: every other icon (dungeons, boats,
 -- flight masters, quests, your own pins ...) stays as it is, and is only in their way; so are other
 -- addons' icons on the map (Questie's), which aren't OpenMap's to move.
+-- A townsfolk icon waits for a pass before it shows (a new one, one put aside before, one coming back into view):
+-- shown at once, it was up for REST before the pass hid it, a flash on every zoom and every kind turned on (#690).
 -- Cost: one pass over the icons in view, only after the view stops (not on every frame of a zoom).
 --------------------------------------------------------------------------------
 
@@ -194,8 +196,9 @@ local function Pass()
 				-- (in view first: a table lookup, where IsShown on each of thousands of townsfolk is a call)
 				if shown and InView(pin) and (pin.omClut or pin:IsShown()) then
 					Add(pin, rank, i, never)
-				elseif pin.omClut or pin.omDX then
-					Fade(pin, false)   -- (out of view: as it was, for when it comes back)
+				elseif pin.omDX or (never and pin.omClut) then
+					-- (out of view: on its place; a townsfolk one put aside stays so till a pass has it in view)
+					if never then Fade(pin, false) end
 					Shift(pin, 0, 0)
 				end
 			end
@@ -274,11 +277,34 @@ local function After(name, pinFn)
 end
 After("SetZoom")
 After("Cull")
--- (a pooled one, faded or moved before: AddPin has put it back on its new place)
-After("AddPin", function(pin)
-	if pin.omClut then Fade(pin, false) end
-	pin.omDX, pin.omDY, pin.omCell = nil, nil, pin:GetParent()
-end)
+-- (a pooled one, faded or moved before: AddPin has put it back on its new place; a townsfolk one waits
+-- for the pass, not shown till then: #690)
+local folkSet = setmetatable({}, { __mode = "k" })   -- set -> whether it's a townsfolk kind's
+local function IsFolk(set)
+	local folk = folkSet[set]
+	if folk == nil then
+		folk = false
+		for key, s in pairs(S.PinSets()) do
+			if s == set then folk = key:sub(1, 3) == "tf_" and not NEVER[key] break end
+		end
+		folkSet[set] = folk
+	end
+	return folk
+end
+do
+	local orig = S.AddPin
+	if type(orig) == "function" then
+		S.AddPin = function(set, ...)
+			local pin, b, c, d = orig(set, ...)
+			if pin then
+				pin.omDX, pin.omDY, pin.omCell = nil, nil, pin:GetParent()
+				Fade(pin, IsFolk(set) and (mod.db and mod.db.declutter or "hide") ~= "off")
+			end
+			Dirty()
+			return pin, b, c, d
+		end
+	end
+end
 do  -- (a pin moved into another cell: its new cell; MovePin returns nothing, so the pin is its 2nd argument)
 	local orig = S.MovePin
 	if type(orig) == "function" then

@@ -28,7 +28,7 @@ class TitleSearchTests(unittest.TestCase):
             C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
             function Flush() local t = timers timers = {} for _, fn in ipairs(t) do fn() end end
             Look = { Dropdown = function() return 4, 4, 4, 4 end }
-            mod = { enabled = true }
+            mod = { enabled = true, db = {} }
             function mod.IsStitched() return stitched end
             function mod.PadViewOn() return padView end
 
@@ -176,6 +176,27 @@ class TitleSearchTests(unittest.TestCase):
         self.assertFalse(self.holder().shown)
         self.lua.execute("padView = false mod.enabled = false Refresh()")
         self.assertFalse(self.holder().shown)
+
+    def test_off_the_title_bar_until_asked_for(self):
+        # (#658 #672: it covered the quest log's own search for some players)
+        self.setup()
+        self.lua.execute("stitched = true mod.db.titleSearch = false Refresh()")
+        self.assertFalse(self.holder().shown)
+        # its key: there, and typed into
+        self.lua.execute("mod.FocusSearch()")
+        self.assertTrue(self.holder().shown)
+        self.assertTrue(self.box().focus)
+        self.lua.execute("Refresh()")
+        self.assertTrue(self.holder().shown)
+        # left: gone again once its results close
+        self.lua.execute("Box():ClearFocus() Box().hooks.OnEditFocusLost(Box()) Flush()")
+        self.assertFalse(self.holder().shown)
+        # asked for, then the map closed: not there the next time it opens
+        self.lua.execute("mod.FocusSearch() map.hooks.OnHide(map) Refresh()")
+        self.assertFalse(self.holder().shown)
+        # on again: on the title bar
+        self.lua.execute("mod.db.titleSearch = true Refresh()")
+        self.assertTrue(self.holder().shown)
 
     def test_made_out_of_combat(self):
         self.lua.execute("fighting = true")

@@ -387,14 +387,17 @@ class SafeTests(unittest.TestCase):
 
             local secretCoord = {}
             secrets[secretCoord] = true
+            -- (both or neither: every caller wants the pair, and an infinite or NaN one is no position either, #664)
             local px, py = Safe.XY({ x = secretCoord, y = 0.5 })
-            assert(px == nil and py == 0.5)
+            assert(px == nil and py == nil)
+            assert(Safe.XY({ x = 1 / 0, y = 0.5 }) == nil)
+            assert(Safe.XY({ x = 0 / 0, y = 0.5 }) == nil)
 
             local gx, gy = Safe.XY({ GetXY = function() return 0.3, 0.7 end })
             assert(gx == 0.3 and gy == 0.7)
 
             local sgx, sgy = Safe.XY({ GetXY = function() return 0.4, secretCoord end })
-            assert(sgx == 0.4 and sgy == nil)
+            assert(sgx == nil and sgy == nil)
 
             local tx, ty = Safe.XY({ GetXY = function() error('blocked in combat') end })
             assert(tx == nil and ty == nil)

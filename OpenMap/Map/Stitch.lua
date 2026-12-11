@@ -342,12 +342,39 @@ function S.Rect(mapID)
 			end
 			if not r then
 				local ok, l, rr, t, b = pcall(C_Map.GetMapRectOnMap, mapID, WORLD)
-				r = (ok and l and rr > l and b > t) and { l, rr, t, b } or false
+				r = (ok and l and rr > l and b > t) and { S.ShapeRect(mapID, l, rr, t, b) } or false
 			end
 		end
 		rects[mapID] = r
 	end
 	if r then return r[1], r[2], r[3], r[4] end
+end
+
+-- Azeroth's map places some lands at a scale of their own across and down (retail's Eastern Kingdoms
+-- 13.6% taller than wide in yards), and their art, drawn true, was stretched to fit: Blizzard's canvas,
+-- scaled the same both ways, then had its pins and the waypoint beside OpenMap's (#634, #673). Those
+-- lands are drawn a yard as long both ways (ns.MapWorld.shape, tools/uimap.py's make_shape); the yards
+-- rows already are. A map's rectangle on Azeroth's map as OpenMap draws it, by its game map's box:
+function S.ShapeBox(mapID, u, v)
+	local w = ns.MapWorld
+	local boxes = w and w.shape
+	if not boxes or not next(boxes) then return end
+	local g = w.shapeOf and w.shapeOf[mapID]
+	if not g and mapID ~= WORLD then                -- (a map OpenMap doesn't stitch: by where its middle is)
+		local ok, c = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(0.5, 0.5))
+		g = ok and type(c) == "number" and c or nil
+	end
+	local list = g and boxes[g]
+	if not list then return end
+	for _, b in ipairs(list) do
+		if b[1] <= u and u <= b[2] and b[3] <= v and v <= b[4] then return b end
+	end
+	return list[1]
+end
+function S.ShapeRect(mapID, l, r, t, b)
+	local s = S.ShapeBox(mapID, (l + r) / 2, (t + b) / 2)
+	if not s then return l, r, t, b end
+	return s[5] + s[6] * l, s[5] + s[6] * r, s[7] + s[8] * t, s[7] + s[8] * b
 end
 
 function S.Size() return W, H end
@@ -383,9 +410,33 @@ S.ArtSize = ArtSize
 -- went to the city and a click zoomed into it, and Dun Morogh was never in the chain (players' reports).
 -- So a city counts only in the middle of its rectangle (CITY_EDGE: the share of each side left to its zone)
 function S.ChainAt(u, v)
+	if not ns.Safe.Finite(u, v) then return { WORLD } end   -- (the game errors on a NaN point: #261)
+	-- (a land drawn in its own shape, S.ShapeBox: asked where Blizzard's map has the point, if the maps there
+	-- are that land's; else as drawn, as every other land)
+	local w = ns.MapWorld
+	if w and w.shape and next(w.shape) then
+		for g, list in pairs(w.shape) do
+			for _, b in ipairs(list) do
+				local x, y = (u - b[5]) / b[6], (v - b[7]) / b[8]
+				if b[1] <= x and x <= b[2] and b[3] <= y and y <= b[4] then
+					local chain = S.ChainAtRaw(x, y)
+					for i = #chain, 2, -1 do        -- (the deepest map there that has a shape)
+						local of = w.shapeOf and w.shapeOf[chain[i]]
+						if of then
+							if of == g then return chain end
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	return S.ChainAtRaw(u, v)
+end
+-- (the point as Blizzard's map has it)
+function S.ChainAtRaw(u, v)
 	local CITY_EDGE = 0.25          -- (not a file local: the file is at Lua's limit of 200)
 	local chain = { WORLD }
-	if not ns.Safe.Finite(u, v) then return chain end   -- (the game errors on a NaN point: #261)
 	local mapID, x, y = WORLD, u, v
 	for _ = 1, 4 do
 		local info = C_Map.GetMapInfoAtPosition(mapID, x, y)
@@ -820,10 +871,13 @@ end
 local instanceMaps
 -- an instance's map, by its name: a dungeon map before a micro map of the same name, and never an
 -- entrance cave's (Data/Caves.lua: Wailing Caverns' cave shares the dungeon's name); names matched
--- without "The", case or punctuation (the game's "Deadmines" is its map's "The Deadmines")
+-- without "The", case, spaces or punctuation (the game's "Deadmines" is its map's "The Deadmines").
+-- Letters outside ASCII are kept: they were dropped, and every Chinese, Korean or Russian name came to
+-- the same empty key, so every instance opened one map, Dalaran's (#657)
 function S.InstanceMap(name)
 	if type(name) ~= "string" or name == "" then return end
-	local function NameKey(n) return (n:lower():gsub("^the ", ""):gsub("[^%w]", "")) end
+	local curly = string.char(0xE2, 0x80, 0x99)   -- (’, punctuation outside ASCII)
+	local function NameKey(n) return (n:lower():gsub("^the ", ""):gsub(curly, ""):gsub("[%s%p]", "")) end
 	if not instanceMaps then
 		instanceMaps = {}
 		local caves = ns.MapCaves or {}
@@ -833,7 +887,7 @@ function S.InstanceMap(name)
 			if (kind == Enum.UIMapType.Dungeon or kind == Enum.UIMapType.Micro) and info.name and not caves[id] then
 				local key = NameKey(info.name)
 				local had = instanceMaps[key]
-				if not had or (kind == Enum.UIMapType.Dungeon and had.kind ~= Enum.UIMapType.Dungeon) then
+				if key ~= "" and (not had or (kind == Enum.UIMapType.Dungeon and had.kind ~= Enum.UIMapType.Dungeon)) then
 					instanceMaps[key] = { id = id, kind = kind }
 				end
 			end

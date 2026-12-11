@@ -95,6 +95,85 @@ class WarmFilesTests(unittest.TestCase):
         self.assertEqual(self.files(), [])
 
 
+class WarmReleaseTimerTests(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            pending, visible = {}, true
+            map = { IsShown = function() return visible end }
+            local function Frame()
+                return { shown = false,
+                    Show = function(self) self.shown = true end,
+                    Hide = function(self) self.shown = false end }
+            end
+            warmRelease, warmFrame = Frame(), Frame()
+            warmN, warmTex = 0, {}
+            Around = { feed = Frame(), tex = {}, n = 0 }
+            mod = { db = { keepWarm = true }, WarmAround = function() end }
+            ns = { Print = function() end }
+            C_Timer = { After = function(delay, cb)
+                assert(delay == 1) pending[#pending + 1] = cb
+            end }
+        """)
+        source = chunk(EXTRAS, r"\nlocal function Warm(?:LetGo|Stop)\(\).*?\nfunction mod:ToggleWarm\(\).*?\nend\n",
+                       "WarmLetGo, WarmStop and ToggleWarm")
+        self.lua.execute(source.replace("local function WarmLetGo", "function WarmLetGo", 1)
+                         .replace("local function WarmStop", "function WarmStop", 1))
+
+    def test_rapid_reopen_waits_for_the_current_opening(self):
+        self.lua.execute("WarmLetGo() visible = false WarmStop() visible = true WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 2)
+        self.lua.execute("pending[1]()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("pending[2]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+
+    def test_disabling_warm_invalidates_pending_release(self):
+        self.lua.execute("WarmLetGo() mod:ToggleWarm() pending[1]()")
+        self.assertFalse(self.lua.eval("mod.db.keepWarm"))
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 1)
+
+    def test_disabling_before_first_feed_tick_discards_queued_zone(self):
+        self.lua.execute("""
+            warmFrame, visible, zone = nil, false, 1
+            function InCombatLockdown() return false end
+            C_Map = { GetBestMapForUnit = function() return zone end }
+            ns.Safe = { Value = function(value) return value end }
+            ns.MapStitch = { IsBuilt = function() return true end,
+                WarmFiles = function(id) return { "zone" .. id } end }
+        """)
+        self.lua.execute(chunk(EXTRAS, r"\nfunction mod\.WarmAround\(\).*?\nend\n", "WarmAround"))
+        self.lua.execute("mod.WarmAround()")
+        self.assertTrue(self.lua.eval('Around.feed.shown and Around.files[1] == "zone1"'))
+        self.lua.execute("mod:ToggleWarm()")
+        self.assertFalse(self.lua.eval("Around.feed.shown"))
+        self.assertTrue(self.lua.eval("Around.files == nil and Around.mapID == nil"))
+        self.lua.execute("zone = 2 mod:ToggleWarm()")
+        self.assertTrue(self.lua.eval('Around.feed.shown and Around.files[1] == "zone2" and Around.at == 1'))
+
+    def test_reenabling_warm_does_not_revive_old_release(self):
+        self.lua.execute("WarmLetGo() mod:ToggleWarm() mod:ToggleWarm() pending[1]()")
+        self.assertTrue(self.lua.eval("mod.db.keepWarm"))
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("WarmLetGo() pending[2]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+
+    def test_normal_opening_still_releases_then_stops_on_close(self):
+        self.lua.execute("WarmLetGo()")
+        self.assertEqual(self.lua.eval("#pending"), 1)
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("pending[1]()")
+        self.assertTrue(self.lua.eval("warmRelease.shown"))
+        self.lua.execute("visible = false WarmStop()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+
+    def test_closing_without_reopening_does_not_restart_release(self):
+        self.lua.execute("WarmLetGo() visible = false WarmStop() pending[1]()")
+        self.assertFalse(self.lua.eval("warmRelease.shown"))
+
+
 class BakedBuildTests(unittest.TestCase):
     """Baked.Build: a language's tiles from its own set, but those it shares with English (ns.MapZoneArt.shared)
     from the English one (paths with / here: the game's are \\)"""
@@ -123,6 +202,68 @@ class BakedBuildTests(unittest.TestCase):
     def test_english_all_its_own(self):
         self.lua.execute("Baked.tiles, Baked.path, Baked.shared = {}, 'Tex/MapZones/', nil Baked.Build()")
         self.assertEqual(set(self.dirs().values()), {"Tex/MapZones/"})
+
+
+class WarmHoldTests(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            warmN, warmTex = 0, {}
+            reads, checks, writes, shows = 0, 0, 0, 0
+            warmFrame = { Show = function() end }
+            files = {}
+            mod = { db = {} }
+            ns = { MapStitch = { IsBuilt = function() return true end,
+                Root = function() return {} end } }
+            function WarmCollect(_, out)
+                for i, file in ipairs(files) do out[i] = file end
+            end
+            function geterrorhandler() return error end
+            function WarmSlot(list, i)
+                if not list[i] then
+                    list[i] = { GetTexture = function(self) reads = reads + 1 return self.file end,
+                        IsShown = function(self) checks = checks + 1 return self.shown end,
+                        SetTexture = function(self, file) writes = writes + 1 self.file = file end,
+                        Show = function(self) shows = shows + 1 self.shown = true end,
+                        Hide = function(self) self.shown = false end }
+                end
+                return list[i]
+            end
+        """)
+        source = chunk(EXTRAS, r"\nlocal function WarmHold\(\)\n.*?\nend\n", "WarmHold")
+        self.lua.execute(source.replace("local function WarmHold", "function WarmHold", 1))
+        self.lua.execute("files = { 'A', 'B', 'C' } WarmHold()")
+        self.assertEqual(self.lua.eval("writes"), 3)
+        self.assertEqual(self.lua.eval("warmN"), 3)
+        self.lua.execute("writes, shows = 0, 0")
+
+    def test_unchanged_view_does_not_reassign_held_textures(self):
+        self.lua.execute("WarmHold()")
+        self.assertEqual(self.lua.eval("writes"), 0)
+        self.assertEqual(self.lua.eval("shows"), 0)
+        self.assertEqual(self.lua.eval("warmN"), 3)
+
+    def test_fully_released_slots_need_no_reads(self):
+        self.lua.execute("files = {} WarmHold()")
+        self.lua.execute("files = { 'A', 'B', 'C' } reads, checks, writes, shows = 0, 0, 0, 0 WarmHold()")
+        self.assertEqual(self.lua.eval("reads, checks, writes, shows"), (0, 0, 3, 3))
+
+    def test_changed_view_updates_only_changed_and_surplus_slots(self):
+        self.lua.execute("files = { 'A', 'D' } WarmHold()")
+        self.assertEqual(self.lua.eval("writes"), 2)
+        self.assertEqual(self.lua.eval("warmN"), 2)
+        self.assertTrue(self.lua.eval("warmTex[2].file == 'D' and warmTex[3].file == nil"))
+        self.assertFalse(self.lua.eval("warmTex[3].shown"))
+        self.lua.execute("files = { 'A', 'D', 'E' } reads, checks, writes, shows = 0, 0, 0, 0 WarmHold()")
+        self.assertEqual(self.lua.eval("reads, checks, writes, shows"), (2, 2, 1, 1))
+        self.assertEqual(self.lua.eval("warmN"), 3)
+        self.assertTrue(self.lua.eval("warmTex[3].file == 'E' and warmTex[3].shown"))
+
+    def test_hidden_slot_is_shown_again_without_reassigning_its_file(self):
+        self.lua.execute("warmTex[1]:Hide() WarmHold()")
+        self.assertEqual(self.lua.eval("writes"), 0)
+        self.assertEqual(self.lua.eval("shows"), 1)
+        self.assertTrue(self.lua.eval("warmTex[1].shown"))
 
 
 class WarmCollectTests(unittest.TestCase):
@@ -169,6 +310,78 @@ class WarmCollectTests(unittest.TestCase):
     def test_shown_and_fading_held_once(self):
         files = self.lua.eval("(function() local f = {} WarmCollect(root, f, {}) return f end)()")
         self.assertEqual([files[i] for i in range(1, len(files) + 1)], ["shown", "fading", "child"])
+
+
+class WarmAroundFeedTests(unittest.TestCase):
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        self.lua.execute("""
+            operations, shown, combat = 0, false, false
+            map = { IsShown = function() return shown end }
+            function InCombatLockdown() return combat end
+            mod = { TimeAfter = function(_, fn) return fn() end }
+            function CreateFrame()
+                return { Hide = function(self) self.shown = false end,
+                    Show = function(self) self.shown = true end,
+                    SetScript = function(self, _, fn) self.update = fn end }
+            end
+            function WarmSlot(list, i)
+                if not list[i] then
+                    list[i] = { SetTexture = function(self, file)
+                            operations = operations + 1 self.file = file
+                        end,
+                        Show = function(self) self.shown = true end,
+                        Hide = function(self) self.shown = false end }
+                end
+                return list[i]
+            end
+        """)
+        source = chunk(EXTRAS, r"\nlocal Around = .*?\nend\)\n", "Around.feed")
+        self.lua.execute(source.replace("local Around =", "Around =", 1))
+        self.lua.execute("""
+            function Start(old, new)
+                for i = 1, old do
+                    local t = WarmSlot(Around.tex, i) t:SetTexture("old" .. i) t:Show()
+                end
+                Around.n, Around.at, Around.files = old, 1, {}
+                for i = 1, new do Around.files[i] = "new" .. i end
+                Around.feed:Show()
+            end
+            function Tick()
+                operations = 0
+                if Around.feed.shown then Around.feed.update(Around.feed) end
+                return operations
+            end
+        """)
+
+    def test_smaller_zone_shares_the_step_limit_between_loads_and_releases(self):
+        self.lua.execute("Start(400, 3)")
+        ticks = 0
+        while self.lua.eval("Around.files ~= nil"):
+            self.assertLessEqual(self.lua.eval("Tick()"), 10)
+            ticks += 1
+            self.assertLessEqual(ticks, 40)
+        self.assertEqual(ticks, 40)
+        self.assertEqual(self.lua.eval("Around.n"), 3)
+        self.assertFalse(self.lua.eval("Around.feed.shown"))
+        self.assertTrue(self.lua.eval('Around.tex[1].file == "new1" and Around.tex[3].shown'))
+        self.assertTrue(self.lua.eval("Around.tex[4].file == nil and not Around.tex[400].shown"))
+
+    def test_growing_zone_still_finishes_and_hides_the_feed(self):
+        self.lua.execute("Start(3, 12)")
+        self.assertEqual(self.lua.eval("Tick()"), 10)
+        self.assertEqual(self.lua.eval("Tick()"), 2)
+        self.assertEqual(self.lua.eval("Around.n"), 12)
+        self.assertTrue(self.lua.eval("Around.files == nil and not Around.feed.shown"))
+
+    def test_cleanup_pauses_in_combat_and_can_resume(self):
+        self.lua.execute("Start(40, 3) Tick() combat = true")
+        self.assertEqual(self.lua.eval("Tick()"), 0)
+        self.assertEqual(self.lua.eval("Around.n"), 33)
+        self.assertTrue(self.lua.eval("Around.files ~= nil and not Around.feed.shown"))
+        self.lua.execute("combat = false Around.feed:Show()")
+        self.assertEqual(self.lua.eval("Tick()"), 10)
+        self.assertEqual(self.lua.eval("Around.n"), 23)
 
 
 if __name__ == "__main__":

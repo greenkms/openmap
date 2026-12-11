@@ -145,8 +145,28 @@ local PROF_WORDS = {
 	{ "fishing", "fishing" }, { "fisherman", "fishing" },
 	{ "first aid", "firstaid" }, { "physician", "firstaid" },
 }
+-- the professions by the game's skill line IDs, as Questie's own lists of profession trainers key them
+local SKILL_PROF = {
+	[129] = "firstaid", [164] = "blacksmithing", [165] = "leatherworking", [171] = "alchemy", [182] = "herbalism",
+	[185] = "cooking", [186] = "mining", [197] = "tailoring", [202] = "engineering", [333] = "enchanting",
+	[356] = "fishing", [393] = "skinning",
+}
+-- (after the English words, the professions' names in the client's language, as the game gives them: a
+-- subname Questie translated, for a trainer its lists leave out or without its lists. From mMobiusStrip's #674)
+local localWords
 local function ProfOf(sub)
 	for _, w in ipairs(PROF_WORDS) do
+		if sub:find(w[1], 1, true) then return w[2] end
+	end
+	if not localWords then
+		localWords = {}
+		local Name = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
+		for skill, prof in pairs(Name and SKILL_PROF or {}) do
+			local ok, n = pcall(Name, skill)
+			if ok and type(n) == "string" and n ~= "" then localWords[#localWords + 1] = { n:lower(), prof } end
+		end
+	end
+	for _, w in ipairs(localWords) do
 		if sub:find(w[1], 1, true) then return w[2] end
 	end
 end
@@ -225,6 +245,45 @@ local function FoundOnly()
 	return ns.Client == "Forever" and mod.db.foundOnly and true or false
 end
 
+-- the areas explored at a point of a map; where a city's or cave's map has none (the game gives nil on
+-- the underground Undercity's, and none in Ironforge or Orgrimmar, so their trainers and vendors stayed
+-- hidden, #655, #682), the zone it's in is asked at the same place: the Ruins of Lordaeron over Undercity,
+-- Ironforge in Dun Morogh, Orgrimmar in Durotar. The game's tables put the capitals under their continent,
+-- not their zone: then the continent's zones round that place are asked. (Only zones: a zone's own map
+-- isn't answered by its continent's)
+local zonesOf = {}               -- continent -> its zones (C_Map.GetMapChildrenInfo), for ExploredAt
+local function ExploredAt(at, mapID, x, y)
+	local areas = Safe.Call(at, mapID, CreateVector2D(x, y))
+	if (type(areas) == "table" and #areas > 0) or not (C_Map and C_Map.GetMapInfo) then return areas end
+	local info = Safe.Call(C_Map.GetMapInfo, mapID)
+	local parent = type(info) == "table" and info.parentMapID
+	if not (parent and parent > 0) then return areas end
+	local up = Safe.Call(C_Map.GetMapInfo, parent)
+	if type(up) ~= "table" then return areas end
+	local ZONE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+	local CONTINENT = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
+	local l, r, t, b = S.Rect(mapID)
+	if not l then return areas end
+	local u, v = l + x * (r - l), t + y * (b - t)
+	local function Ask(zone)
+		local pl, pr, pt, pb = S.Rect(zone)
+		if not pl or pr <= pl or pb <= pt then return end
+		local px, py = (u - pl) / (pr - pl), (v - pt) / (pb - pt)
+		if px < 0 or px > 1 or py < 0 or py > 1 then return end
+		return Safe.Call(at, zone, CreateVector2D(px, py))
+	end
+	if up.mapType == ZONE then return Ask(parent) or areas end
+	if up.mapType ~= CONTINENT or not C_Map.GetMapChildrenInfo then return areas end
+	zonesOf[parent] = zonesOf[parent] or Safe.Call(C_Map.GetMapChildrenInfo, parent, ZONE) or {}
+	for _, z in ipairs(zonesOf[parent]) do
+		if z.mapID ~= mapID then
+			local found = Ask(z.mapID)
+			if type(found) == "table" and #found > 0 then return found end
+		end
+	end
+	return areas
+end
+
 local function ShowService(pin, onlyFound)
 	-- Ask at the spawn itself: a neighbouring explored area doesn't reveal this service.
 	-- Confirmed discoveries last for the character's session, even if the API is briefly unavailable.
@@ -232,11 +291,16 @@ local function ShowService(pin, onlyFound)
 		local at = C_MapExplorationInfo and C_MapExplorationInfo.GetExploredAreaIDsAtPosition
 		local x, y = pin.serviceX, pin.serviceY
 		if at and CreateVector2D and Safe.Finite(x, y) and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-			local areas = Safe.Call(at, pin.serviceMap, CreateVector2D(x, y))
+			local areas = ExploredAt(at, pin.serviceMap, x, y)
 			pin.serviceFound = type(areas) == "table" and #areas > 0
 		end
 	end
-	pin:SetShown(not onlyFound or pin.serviceFound == true)
+	local show = not onlyFound or pin.serviceFound == true
+	-- (one Declutter.lua put aside, or that waits for its pass: shown by the pass if there's room; one hidden
+	-- here is this file's, not the pass's to bring back)
+	if show and pin.omClut then return end
+	if not show then pin.omClut = nil end
+	pin:SetShown(show)
 end
 
 local function RefreshServices(set, onlyFound)
@@ -369,8 +433,31 @@ local function Build(kinds, done)
 	-- (what's asked of every NPC, once: the rank only when rare mobs are wanted; a trainer's kind
 	-- from its subname once per NPC, not once per trainer kind)
 	local needRank = false
-	for _, k in ipairs(kinds) do if k.rare then needRank = true end end
+	local needProf = false
+	for _, k in ipairs(kinds) do
+		if k.rare then needRank = true end
+		if k.prof or k.profession then needProf = true end
+	end
+	-- a profession trainer's profession from Questie's lists of them, by skill: its subname is in the
+	-- client's language where Questie translates it, and every Korean trainer was an "other" one (#661).
+	-- (The subname's English words for the trainers those lists leave out.) Its lists are made a moment
+	-- after its database loads: waited for, a while
+	local trainedBy = {}
+	if needProf and not provider and _G.QuestieLoader then
+		local ok, folk = pcall(_G.QuestieLoader.ImportModule, _G.QuestieLoader, "Townsfolk")
+		local lists = ok and type(folk) == "table" and folk.professionTrainers
+		if type(lists) == "table" then
+			for skill, list in pairs(lists) do
+				local prof = SKILL_PROF[skill]
+				if prof and type(list) == "table" then
+					for _, id in ipairs(list) do trainedBy[id] = prof end
+				end
+			end
+			if not next(trainedBy) and folk.townsfolk == nil and tries < 10 then return done(false) end
+		end
+	end
 	local function TrainerOf(id)
+		if trainedBy[id] then return "prof", trainedBy[id] end
 		local sub = (QDB.QueryNPCSingle(id, "subName") or ""):lower()
 		for _, c in ipairs(classNames) do
 			if sub:find(c[1], 1, true) then return "class", c[2] end

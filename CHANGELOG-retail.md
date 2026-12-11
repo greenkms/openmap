@@ -1,5 +1,51 @@
 # OpenMap changelog
 
+## v0.8.18 (2026-12-11)
+
+### New
+
+- **The search box can come off the title bar**: "Find a place on the title bar", in the map's menu under
+  "The map" and in Options, takes "Find a place" off the map's title bar, where it covered the quest log's
+  own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find
+  a place), and goes once you're done. On by default.
+- **Other addons can draw on the controller view**: OpenMapAPI's GetPadMap and PadCursorPosition
+  (docs/api.md) give an addon the controller view's canvas, its centre and zoom, and the cursor's place on it,
+  so an overlay (a spawn heatmap) follows the view. By greenkms.
+
+### Improved
+
+- **Lighter on the frame rate round zone changes**: going into a zone with less map art round it, OpenMap
+  lets go of the last zone's spare textures over several frames, not all in one; and the map closed and opened
+  again quickly keeps the textures it already holds instead of setting each again. By Syntax555.
+
+### Fixed
+
+- **Voidstorm and Harandar open from Quel'Thalas' map**: a click on them did nothing (#688). They're drawn
+  on Quel'Thalas' map but lie elsewhere in the world, so they have no place on OpenMap's map; a click there
+  now opens their own map, as on Blizzard's.
+- **Inside a dungeon or raid, the map opens on it in every language**: in Chinese, Korean and Russian,
+  OpenMap matched every instance's name to the same map, so opening the map inside one showed another:
+  Firelands opened Dalaran (#657).
+- **Pins and the waypoint line up with the map on the Eastern Kingdoms**: Azeroth's map places the Eastern
+  Kingdoms (Quel'Thalas with them) taller than they are wide, and OpenMap stretched their art to fit, so
+  OpenMap's waypoint and pins were off from other addons' icons (HandyNotes) and from Blizzard's
+  coordinates, further the further down the map, up to an eighth of its height (#634, #673). Those lands, and Northrend, the
+  draenei isles and Tol Barad, which had the same fault the other way, are now drawn their true shape:
+  the Eastern Kingdoms a little shorter, the others a little narrower.
+- **Townsfolk icons no longer flash before going**: a townsfolk icon under another icon (a quest, a flight
+  master, Questie's) came up for a split second and then went, as a kind was turned on and after zooming or
+  panning back to it (#690). It now waits until the map has laid out its icons, and shows only if there's room.
+- **No "Scale must be > 0" as the map opens**: on almost every opening, the map raised "Scale must be > 0", and
+  closing it then raised an error in the game's world quests (#698). The game sets the map before the window
+  has its size, and OpenMap's zoom levels for a view of no size were all at scale 0. They now wait for the
+  size. Found and worked out by Mortivius.
+- **A quick reopening gives the map's art its second to load**: a release planned by an earlier opening could
+  start letting go of the textures OpenMap was holding before the new opening's second had passed, and one
+  could still start after "/openmap warm" turned keeping them off. By Syntax555.
+- **The map window stays where you put it on ultrawide screens**: where the game's interface doesn't start at
+  the screen's left edge (a centred ultrawide setup), saving the window's place or resizing it from a corner
+  shifted it. By jakobdylanc.
+
 ## v0.8.17 (2026-12-05)
 
 ### New

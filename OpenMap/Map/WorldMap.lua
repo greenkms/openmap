@@ -1265,6 +1265,10 @@ local function OnCreateZoomLevels(self)
 	if S.Chart then S.Chart.Layout(self:GetWidth(), self:GetHeight()) end   -- (the sea chart for the view's shape)
 	-- (in combat Blizzard's own zoom levels stand: nothing of its map written then, CombatOver puts ours in)
 	if InCombatLockdown() then afterCombat = true return end
+	-- (the view no size yet: Blizzard's OnShow sets the map before the window is laid out, and levels of scale 0
+	-- had its ResetZoom stop the opening, "Scale must be > 0", #698. Blizzard's own stand; ours come with the size)
+	local fit = FitPx()
+	if not (ns.Safe.Finite(fit) and fit > 0) then return end
 	local levels = {}
 	local zoom = LeastZoom()
 	local deepest = mod.db.maxZoom * CITY_ZOOM               -- (the deepest anywhere: a city's)
@@ -1697,6 +1701,23 @@ local function GroupDotUnderCursor()
 	return false
 end
 
+-- the zone a map links at a world point that isn't on the stitched map (UiMapLink: Voidstorm on Quel'Thalas'
+-- map), from the deepest map there; or nil
+local function AwayZoneAt(chain, u, v)
+	local deepest = chain and chain[#chain]
+	if not deepest or deepest == WORLD or not u then return end
+	if not S.Rect(deepest) then              -- (the chain has it already, the link's rectangle on its map)
+		local info = ns.Safe.Call(C_Map.GetMapInfo, deepest)
+		return type(info) == "table" and info.mapType == Enum.UIMapType.Zone and deepest or nil
+	end
+	local x, y = FromWorld(deepest, u, v)
+	if not ns.Safe.Finite(x, y) or x < 0 or x > 1 or y < 0 or y > 1 then return end
+	local info = ns.Safe.Call(C_Map.GetMapInfoAtPosition, deepest, x, y)
+	if type(info) ~= "table" or not info.mapID or info.mapID == deepest or info.mapType ~= Enum.UIMapType.Zone then return end
+	if S.Rect(info.mapID) then return end
+	return info.mapID
+end
+
 local function OnCanvasClick(from, button)
 	if from then pinBtn.seen = true end       -- (Blizzard's waypoint provider passed it on: pinBtn.Up)
 	-- (a right-click on the map of the battleground you're in, or on a group dot anywhere, is never OpenMap's:
@@ -1740,9 +1761,14 @@ local function OnCanvasClick(from, button)
 			if id ~= WORLD and Stitchable(id) and FitZoom(id) > zoom * 1.05 then
 				local l, r, t, b = S.Rect(id)
 				GlideTo((l + r) / 2, (t + b) / 2, FitZoom(id))
-				break
+				return true
 			end
 		end
+		-- (a zone drawn on its continent's map but somewhere else in the world, Voidstorm and Harandar on
+		-- Quel'Thalas', #688: the game links it there, and it has no place on the stitched map. Its own map
+		-- opened, as Blizzard's map does)
+		local away = AwayZoneAt(chain, u, v)
+		if away and not InCombatLockdown() then S.OpenMap(away) end
 	elseif button == "RightButton" then
 		if mod.ClearFlightRoute then mod:ClearFlightRoute() end
 		-- (a city's map is its continent's child in the game's tables: out of it, its own zone comes
@@ -2840,6 +2866,9 @@ function mod:Options()
 		allQuests = { type = "toggle", name = ns.L["Quests from every zone"], order = 33.7, get = get, set = set, disabled = off,
 			hidden = function() return mod.defaults.allQuests == nil end,   -- (Quests.lua: not in retail's toc)
 			desc = ns.L["The quests in your log on the map from every zone and at any zoom. Blizzard's map shows a zone's quests only once you've zoomed in on that zone."] },
+		trackOnClick = { type = "toggle", name = ns.L["Highlight quest in log on click"], order = 33.75, get = get, set = set, disabled = off,
+			hidden = function() return mod.defaults.trackOnClick == nil end,   -- (Quests.lua: not in retail's toc)
+			desc = ns.L["A click on a quest's icon on the map also tracks the quest if it isn't tracked, as the game's own quest icons do, so it's selected in the quest log. For addons that track only your zone's quests (Quest Pin). Turn it off if your tracked quests stop updating in fights."] },
 		hideWorldPinsInInstances = { type = "toggle", name = ns.L["Hide world markers in instances"], order = 33.8,
 			get = get, set = set, disabled = off,
 			desc = ns.L["In dungeons, raids and battlegrounds, temporarily hide OpenMap's friends, guild, transport and world quest markers. Party and raid members and other addons' maps and markers stay visible. Your marker settings are kept."] },

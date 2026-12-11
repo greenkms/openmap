@@ -125,6 +125,21 @@ NUM_CHAT_WINDOWS = 10
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43, colorStr = "ffc79c6e" } }
 setmetatable(RAID_CLASS_COLORS, { __index = function() return { r = 1, g = 1, b = 1, colorStr = "ffffffff" } end })
 Enum = setmetatable({}, { __index = function(t, k) local m = Magic("Enum." .. k) rawset(t, k, m) return m end })
+-- the game's bit library (the magic one answered every flag test true: a vendor was a trainer too, #674)
+local function Bits(op)
+	return function(a, b)
+		local r, p = 0, 1
+		a, b = a or 0, b or 0
+		while a > 0 or b > 0 do
+			if op(a % 2 == 1, b % 2 == 1) then r = r + p end
+			a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
+		end
+		return r
+	end
+end
+bit = { band = Bits(function(x, y) return x and y end), bor = Bits(function(x, y) return x or y end),
+	bxor = Bits(function(x, y) return x ~= y end),
+	lshift = function(a, n) return a * 2 ^ n end, rshift = function(a, n) return math.floor(a / 2 ^ n) end }
 C_AddOns = { GetAddOnMetadata = function() return "0.1.0" end, IsAddOnLoaded = function() return false end, LoadAddOn = function() end }
 C_Timer = {}
 TIMERS = {}

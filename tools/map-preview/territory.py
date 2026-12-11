@@ -67,8 +67,8 @@ def main():
     # (trying it out: OPENMAP_TERRITORY_OUT writes everything to that folder instead of the addon's, and
     # OPENMAP_TERRITORY_ONLY=12,13 does only those continents)
     only = [int(c) for c in os.environ.get("OPENMAP_TERRITORY_ONLY", "").split(",") if c]
-    w = uimap.World(db2)
     world = uimap.read_world(os.path.join(clients.DATA, "World.lua"))
+    w = uimap.World(db2, shape=world and world["shape"])     # (each map where OpenMap draws it)
     if not world: sys.exit("no World.lua for %s: run tools/map-data/world.py first" % clients.NAME)
     if os.environ.get("OPENMAP_TERRITORY_OUT"):
         clients.TEX = clients.DATA = os.environ["OPENMAP_TERRITORY_OUT"]

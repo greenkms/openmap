@@ -25,6 +25,7 @@ local d = mod.defaults
 d.group = true
 d.tomtom = true      -- a waypoint followed on the map sets TomTom's too, if TomTom is on (#444)
 d.waypointMeters = false   -- Blizzard's distance to the waypoint you follow, in meters (its arrow on the screen)
+d.titleSearch = true  -- the "Find a place" box on the title bar (off: only while its key uses it, #658 #672)
 
 local map, sc
 
@@ -988,8 +989,12 @@ local function PlaceSearch()
 	if math.abs((box:GetWidth() or 0) - w) > 0.5 then box:SetWidth(w) end
 	holder.placed = { map:GetWidth(), map:GetHeight(), buttons }
 end
+-- (with the box off the title bar, it's there while it's asked for: its key, until
+-- it's left: it covered the quest log's own search for some players, #658 #672)
+local asked = false
 local function SearchShown()
-	return map:IsShown() and mod.enabled and mod.IsStitched() and not (mod.PadViewOn and mod.PadViewOn()) or false
+	return map:IsShown() and mod.enabled and mod.IsStitched() and not (mod.PadViewOn and mod.PadViewOn())
+		and (mod.db.titleSearch ~= false or asked) or false
 end
 -- In the title bar's strata and over its art. Blizzard's border (title bar, buttons) is in the HIGH strata, its art
 -- at frame level 500 and its title and buttons at 510, over the map's own strata: at the map's strata, or at the
@@ -1051,6 +1056,13 @@ function mod.SetupTitleSearch(worldMap)
 		RefreshSearch()
 	end)
 	worldMap:HookScript("OnShow", RefreshSearch)
+	-- (asked for and left: off the title bar again, the moment its results close)
+	box:HookScript("OnEditFocusLost", function()
+		C_Timer.After(0.3, function()
+			if asked and not box:HasFocus() then asked = false RefreshSearch() end
+		end)
+	end)
+	worldMap:HookScript("OnHide", function() asked = false end)
 	RefreshSearch()
 end
 
@@ -1058,6 +1070,7 @@ end
 function mod.FocusSearch()
 	if not box then return end
 	local function focus()
+		asked = true
 		RefreshSearch()
 		if holder and holder:IsShown() then box:SetFocus() box:HighlightText() end
 	end

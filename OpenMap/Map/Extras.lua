@@ -999,8 +999,10 @@ local function WarmHold()
 	if not ok then geterrorhandler()(err) return end
 	for i, file in ipairs(files) do
 		local t = WarmSlot(warmTex, i)
-		t:SetTexture(file)
-		t:Show()
+		-- A quick reopen can leave files held. Slots past warmN are new or already released.
+		local empty = i > warmN
+		if empty or t:GetTexture() ~= file then t:SetTexture(file) end
+		if empty or not t:IsShown() then t:Show() end
 	end
 	for i = #files + 1, warmN do warmTex[i]:SetTexture(nil) warmTex[i]:Hide() end
 	warmN = #files
@@ -1022,19 +1024,23 @@ Around.feed:SetScript("OnUpdate", function(self)
 		local files = Around.files
 		for _ = 1, Around.step do
 			local i = Around.at
-			if i > #files then break end
-			local t = WarmSlot(Around.tex, i)
-			t:SetTexture(files[i])
-			t:Show()
-			Around.at = i + 1
-			-- (the slots in use so far, an earlier set's beyond them included: what the opening lets go)
-			if i > Around.n then Around.n = i end
+			if i <= #files then
+				local t = WarmSlot(Around.tex, i)
+				t:SetTexture(files[i])
+				t:Show()
+				Around.at = i + 1
+				-- (the slots in use so far, an earlier set's beyond them included: what the opening lets go)
+				if i > Around.n then Around.n = i end
+			elseif Around.n > #files then
+				-- Leaving a zone can drop hundreds of files. Share the feed's per-frame limit.
+				Around.tex[Around.n]:SetTexture(nil)
+				Around.tex[Around.n]:Hide()
+				Around.n = Around.n - 1
+			else
+				break
+			end
 		end
-		if Around.at > #files then
-			for i = #files + 1, Around.n do Around.tex[i]:SetTexture(nil) Around.tex[i]:Hide() end
-			Around.n = #files
-			Around.files = nil
-		end
+		if Around.at > #files and Around.n <= #files then Around.files = nil end
 	end)
 	if warmFrame then warmFrame:Show() end
 	if not Around.files then self:Hide() end
@@ -1082,27 +1088,32 @@ warmRelease:SetScript("OnUpdate", function(self)
 		self:Hide()
 	end
 end)
+local function WarmStop()
+	-- Invalidate a delayed release from an earlier opening, even if the map is open again.
+	Around.releaseGeneration = (Around.releaseGeneration or 0) + 1
+	warmRelease:Hide()
+end
 local function WarmLetGo()
 	-- (the map open reads its own files: a warming still under way is dropped, its slots let go below)
 	Around.feed:Hide()
 	Around.files = nil
-	if not warmFrame then return end
-	warmRelease:Hide()
+	WarmStop()
+	if not warmFrame or mod.db.keepWarm == false then return end
+	local generation = Around.releaseGeneration
 	C_Timer.After(1, function()
-		if map:IsShown() and warmFrame then warmRelease:Show() end
+		if generation == Around.releaseGeneration and map:IsShown() and warmFrame then warmRelease:Show() end
 	end)
 end
-local function WarmStop() warmRelease:Hide() end
 function mod:ToggleWarm()
 	mod.db.keepWarm = mod.db.keepWarm == false
-	if not mod.db.keepWarm and warmFrame then
-		warmRelease:Hide()
+	if not mod.db.keepWarm then
+		WarmStop()
 		Around.feed:Hide()
 		for i = 1, warmN do warmTex[i]:SetTexture(nil) warmTex[i]:Hide() end
 		for i = 1, Around.n do Around.tex[i]:SetTexture(nil) Around.tex[i]:Hide() end
 		warmN, Around.n, Around.files, Around.mapID = 0, 0, nil, nil
-		warmFrame:Hide()
-	elseif mod.db.keepWarm then
+		if warmFrame then warmFrame:Hide() end
+	else
 		mod.WarmAround()
 	end
 	if mod.HoldDungeonHere then mod.HoldDungeonHere() end   -- (the dungeon you're in: Dungeons.lua)

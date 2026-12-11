@@ -184,5 +184,99 @@ class WaypointMetersTests(unittest.TestCase):
         self.assertFalse(lua.eval("mod.SetupWaypointMeters()"))
 
 
+REPO = Path(__file__).resolve().parents[2]
+STITCH = (REPO / "OpenMap" / "Map" / "Stitch.lua").read_text(encoding="utf-8")
+
+
+def Function(src, name):
+    m = re.search(r"\nfunction " + re.escape(name) + r"\(.*?\n\nend\n|\nfunction " + re.escape(name) + r"\(.*?\nend\n", src, re.S)
+    assert m, name
+    return m.group(0)
+
+
+class ShapeTests(unittest.TestCase):
+    """Retail's waypoint on the Eastern Kingdoms (#673, #634). Azeroth's map (947) places the Eastern Kingdoms
+    13.6% taller than wide in yards; OpenMap stretched their art to that, and its waypoint (drawn on the art)
+    was off from Blizzard's canvas, scaled the same both ways, where HandyNotes' icons and the game's
+    coordinates are: 20 px down Stormwind. Those lands are drawn their own shape (World.lua's shape), and
+    the map under a point is asked of Blizzard's map where it has it. Stitch.lua's S.Rect, S.ShapeBox,
+    S.ShapeRect and S.ChainAt with retail's World.lua and the game's rectangles (12.1.5's tables)"""
+
+    # GetMapRectOnMap(id, 947) on 12.1.5 (tools/uimap.py), each map's art size, and its parent
+    RAW = {
+        12: ((-0.059548, 0.414547, 0.303180, 0.776291), (3840, 2560), 947, 2),     # Kalimdor
+        13: ((0.674543, 1.073773, 0.281698, 0.735079), (3840, 2560), 947, 2),      # Eastern Kingdoms
+        37: ((0.841578, 0.874878, 0.613664, 0.651492), (1002, 668), 13, 3),        # Elwynn Forest
+        244: ((0.813607, 0.829944, 0.522884, 0.535124), (1002, 668), 13, 3),       # Tol Barad
+        97: ((0.142395, 0.206002, 0.400311, 0.449683), (1002, 668), 12, 3),        # Azuremyst Isle
+    }
+
+    def setUp(self):
+        self.lua = LuaRuntime(unpack_returned_tuples=True)
+        lua = self.lua
+        raw = "RAW = {" + "".join("[%d] = { %s, w = %d, h = %d, parent = %d, kind = %d }," % (m, ", ".join(repr(v) for v in r), a[0], a[1], p, k)
+                                  for m, (r, a, p, k) in self.RAW.items()) + "}"
+        lua.execute(raw + r"""
+            WORLD, tinsert = 947, table.insert
+            Enum = { UIMapType = { Continent = 2, Zone = 3 } }
+            function CreateVector2D(x, y) return { x = x, y = y } end
+            ns = { Safe = { Finite = function(...) for i = 1, select("#", ...) do local n = select(i, ...)
+                if type(n) ~= "number" or n ~= n or n == math.huge or n == -math.huge then return false end end return true end } }
+            -- Blizzard's map: every rectangle as 947 has it
+            local function rect(id) if id == WORLD then return 0, 1, 0, 1 end local r = RAW[id] return r[1], r[2], r[3], r[4] end
+            C_Map = {}
+            function C_Map.GetMapRectOnMap(id, host)
+                local l, r, t, b = rect(id)
+                local hl, hr, ht, hb = rect(host)
+                return (l - hl) / (hr - hl), (r - hl) / (hr - hl), (t - ht) / (hb - ht), (b - ht) / (hb - ht)
+            end
+            function C_Map.GetMapInfoAtPosition(host, x, y)
+                local hl, hr, ht, hb = rect(host)
+                local u, v = hl + x * (hr - hl), ht + y * (hb - ht)
+                local best, area
+                for id, r in pairs(RAW) do
+                    if r.parent == host and r[1] <= u and u <= r[2] and r[3] <= v and v <= r[4] then
+                        local a = (r[2] - r[1]) * (r[4] - r[3])
+                        if not best or a < area then best, area = id, a end
+                    end
+                end
+                if best then return { mapID = best, mapType = RAW[best].kind } end
+            end
+            function C_Map.GetWorldPosFromMapPos() return nil end
+            S, rects = {}, {}
+        """)
+        lua.execute(f"local _, ns = ...\n" + (REPO / "OpenMap" / "Data" / "Retail" / "World.lua").read_text(encoding="utf-8").split("local _, ns = ...", 1)[1],
+                    "OpenMap", lua.eval("ns"))
+        for name in ("S.Rect", "S.ShapeBox", "S.ShapeRect", "S.ChainAt", "S.ChainAtRaw"):
+            lua.execute(Function(STITCH, name))
+        self.W, self.H = 3840, 2560
+
+    def rect(self, m):
+        return self.lua.eval("function(m) return { S.Rect(m) } end")(m)
+
+    def test_the_waypoint_where_blizzards_canvas_has_it(self):
+        # (Blizzard's canvas: the map's art scaled by its width onto OpenMap's rectangle, WorldMap.lua's K)
+        for m, (raw, (aw, ah), _, _) in self.RAW.items():
+            l, r, t, b = (self.rect(m)[i] for i in (1, 2, 3, 4))
+            for x, y in ((0.733, 0.1687), (0.5, 0.95)):
+                drawn = (l * self.W + x * (r - l) * self.W, t * self.H + y * (b - t) * self.H)
+                canvas = (l * self.W + x * (r - l) * self.W, t * self.H + y * ah * (r - l) * self.W / aw)
+                # (within a thousandth of the map's height: a pixel at the foot of a map a thousand tall)
+                self.assertLess(abs(drawn[1] - canvas[1]) / ((b - t) * self.H), 0.001, (m, x, y))
+        # as it was: Elwynn's art 13.6% taller than Blizzard's canvas
+        l, r, t, b = self.RAW[37][0]
+        self.assertAlmostEqual((b - t) * self.H * 1002 / ((r - l) * self.W * 668), 1.1356, 3)
+
+    def test_the_map_under_a_point_as_drawn(self):
+        chain = self.lua.eval("function(u, v) local c = S.ChainAt(u, v) return c[#c], #c end")
+        for m in (37, 244, 97, 13):
+            l, r, t, b = (self.rect(m)[i] for i in (1, 2, 3, 4))
+            for fx, fy in ((0.5, 0.5), (0.5, 0.1), (0.5, 0.9), (0.1, 0.5), (0.9, 0.5)):
+                if m == 13 and (fx, fy) != (0.5, 0.1): continue      # (the continent: a point in no zone)
+                self.assertEqual(chain(l + fx * (r - l), t + fy * (b - t))[0], m, (m, fx, fy))
+        # Kalimdor, away from the draenei isles
+        self.assertEqual(chain(0.3, 0.6)[0], 12)
+
+
 if __name__ == "__main__":
     unittest.main()
