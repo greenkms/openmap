@@ -4,7 +4,7 @@
 local _, ns = ...
 
 ns.MapChangelog = {
-	{ version = "Unreleased", date = "", heads = { [1] = "New", [4] = "Improved", [5] = "Fixed", }, items = {
+	{ version = "v0.8.18", date = "2026-12-11", heads = { [1] = "New", [4] = "Improved", [5] = "Fixed", }, items = {
 		"|cff6e2c0aThe search box can come off the title bar|r: \"Find a place on the title bar\", in the map's menu under \"The map\" and in Options, takes \"Find a place\" off the map's title bar, where it covered the quest log's own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find a place), and goes once you're done. On by default.",
 		"|cff6e2c0aHighlight quest in log on click|r: an option, off by default, in the map's menu under \"Quests from every zone\" and in Options. With it on, a click on a quest's icon also tracks the quest if it isn't tracked, as the game's own quest icons do, so it's highlighted in the quest log. It's for addons that track only your zone's quests (Quest Pin): with them, most icons belong to a quest that isn't tracked, and a click only moved the map there. In a fight it waits till the fight is over. By Litrico.",
 		"|cff6e2c0aOther addons can draw on the controller view|r: OpenMapAPI's GetPadMap and PadCursorPosition (docs/api.md) give an addon the controller view's canvas, its centre and zoom, and the cursor's place on it, so an overlay (a spawn heatmap) follows the view. By greenkms.",

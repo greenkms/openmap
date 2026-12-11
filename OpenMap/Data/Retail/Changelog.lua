@@ -4,7 +4,7 @@
 local _, ns = ...
 
 ns.MapChangelog = {
-	{ version = "Unreleased", date = "", heads = { [1] = "New", [3] = "Improved", [4] = "Fixed", }, items = {
+	{ version = "v0.8.18", date = "2026-12-11", heads = { [1] = "New", [3] = "Improved", [4] = "Fixed", }, items = {
 		"|cff6e2c0aThe search box can come off the title bar|r: \"Find a place on the title bar\", in the map's menu under \"The map\" and in Options, takes \"Find a place\" off the map's title bar, where it covered the quest log's own search for some players (#658, #672). Off, it comes up only while you use its key (Key Bindings > OpenMap: Find a place), and goes once you're done. On by default.",
 		"|cff6e2c0aOther addons can draw on the controller view|r: OpenMapAPI's GetPadMap and PadCursorPosition (docs/api.md) give an addon the controller view's canvas, its centre and zoom, and the cursor's place on it, so an overlay (a spawn heatmap) follows the view. By greenkms.",
 		"|cff6e2c0aLighter on the frame rate round zone changes|r: going into a zone with less map art round it, OpenMap lets go of the last zone's spare textures over several frames, not all in one; and the map closed and opened again quickly keeps the textures it already holds instead of setting each again. By Syntax555.",
