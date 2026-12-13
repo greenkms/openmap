@@ -1376,7 +1376,18 @@ local function Setup()
 	end
 	local function QuestLogMouse(_, _, button)
 		if button ~= "LeftButton" or not mod.db.padQuestMouseJump then return end
-		if built and On() and view:IsShown() and JournalListShown() then mouseAt = GetTime() end
+		mouseAt = nil
+		if not (built and On() and view:IsShown() and JournalListShown()) then return end
+		-- A map pin can change super-tracking itself. Leave its destination to the pin's click handler.
+		-- The journal's context menu can be outside the journal, so exclude the canvas by ancestry.
+		local foci = _G.GetMouseFoci and _G.GetMouseFoci()
+		local focus = foci and foci[1]
+		while focus do
+			if focus == view then return end
+			if focus.IsForbidden and focus:IsForbidden() then return end
+			focus = focus.GetParent and focus:GetParent()
+		end
+		mouseAt = GetTime()
 	end
 	map:HookScript("OnHide", function() mouseAt = nil end)
 	ns.RegisterEvent(owner, "GLOBAL_MOUSE_DOWN", QuestLogMouse)

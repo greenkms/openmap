@@ -382,6 +382,18 @@ class PadWaypointTests(unittest.TestCase):
         """)
         self.assertAlmostEqual(self.ev("(mod.ViewNow())"), 0.4)
 
+    def test_map_pin_click_cancels_pending_journal_jump(self):
+        self.lua.execute("""
+            Open() mod.ShowNow(0.4, 0.45, 3) mod.db.padQuestMouseJump = true
+            JournalClick()
+            local canvas = mod.PadMap()
+            assert(canvas)
+            function GetMouseFoci() return {canvas} end
+            JournalClick()
+            TrackQuest(100) for i = 1, 5 do Tick() end
+        """)
+        self.assertAlmostEqual(self.ev("(mod.ViewNow())"), 0.4)
+
     def test_mouse_and_controller_focus_share_one_jump(self):
         self.lua.execute("""
             Open() questFocused = true mod.db.padQuestMouseJump = true
